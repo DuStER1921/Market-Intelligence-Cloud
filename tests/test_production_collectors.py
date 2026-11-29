@@ -168,6 +168,8 @@ class StorageTests(unittest.TestCase):
         self.drive=Mock(spec=d.Drive)
         self.s=p.PartitionStore(self.drive,ROOT,PARENT)
         self.drive.list.return_value=[]
+        self.drive.private.return_value={"parents":[ROOT],"mimeType":d.MIME_FOLDER,
+                                         "appProperties":{"mic_schema":p.SCHEMA,"kind":"dataset"}}
     def test_deterministic_compression(self):
         self.assertEqual(p.pack(b"abc"),p.pack(b"abc"))
         self.assertEqual(p.unpack(p.pack(b"abc")),b"abc")
