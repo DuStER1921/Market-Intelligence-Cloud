@@ -148,10 +148,10 @@ class PartitionStore:
             head=("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n").encode()
             part=("\r\n--"+boundary+"\r\nContent-Type: "+mime+"\r\n\r\n").encode()
             payload=head+json_bytes(metadata)+part+data+("\r\n--"+boundary+"--\r\n").encode()
-            response=self.drive.request("PATCH",UPLOAD+"/files/"+valid_id(found["id"]),
+            response=self.drive.request("PATCH",UPLOAD+"/"+valid_id(found["id"]),
                  params={"uploadType":"multipart","fields":FIELDS},
                  headers={"Content-Type":"multipart/related; boundary="+boundary},data=payload)
-            require(response.status_code==200,"PARTITION_UPDATE_HTTP")
+            require(response.status_code==200,"PARTITION_UPDATE_HTTP_"+str(int(response.status_code)))
             result=response.json()
             require(result.get("id")==found["id"],"UPDATE_ID_MISMATCH")
         after=self.lookup(parent,name)
