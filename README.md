@@ -416,3 +416,10 @@ https://docs.dexscreener.com/api/reference .
 Run 46306902957: 143/143 offline tests, synthetic PASS, 873 bar rows across two daily partitions, 558 chain observations, six snapshot rows, one intentionally missing snapshot slot, zero new rows on replay, privacy and integrity PASS. No real market data written; production schedule remains disabled.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46306902957/job/141484223555
 Next gate: manual P4 market_probe, fixed pool identity, 288 closed bars per pool (864 total), 279 daily observations and three snapshots. Provider rights approval remains required for durable market-data collection.
+
+
+### P4 market probe repair — 2026-11-29
+
+Run 46308149314: 143/143 offline tests passed; real DEX market probe failed with DEX_BAR_GRID. Exact pool and discrepancy were not reported, so root cause is unconfirmed. GeckoTerminal supports include_empty_intervals; request it explicitly to obtain provider-returned empty intervals. Do not generate local candles or reduce exact 288-bar qualification per pool. Zero reported USD volume is not proof of a trade; provider-returned empty intervals may contain carried prices and must not be interpreted as executed trades. Real bars registry records the new source policy; synthetic registry and existing files remain unchanged. Per-pool counts report missing, duplicate, unexpected and out-of-window timestamps even on failure; no prices or raw bodies. Three regression tests added (146 total expected). No schedule, no actual market data storage.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46308149314/job/141488165878
+Public API: https://api.geckoterminal.com/docs/index.html

@@ -181,12 +181,40 @@ def collect_bars(store,folder,start,end,fetch):
     return {**result,"durable_end":old_end,"backlog_bars_per_pool":(end-old_end)//STEP,
             "status":"PASS" if old_end==end else "CATCHUP_REQUIRED"}
 
-def fetch_bars(gecko,start,end):
+def grid_diagnostics(body,start,end):
+    # Report only timestamp coverage, never prices, volumes or response bodies.
+    rows=body["data"]["attributes"]["ohlcv_list"]
+    require(isinstance(rows,list),"DEX_BAR_SCHEMA")
+    stamps=[]
+    for row in rows:
+        require(isinstance(row,list) and len(row)==6,"DEX_BAR_SCHEMA")
+        stamps.append(d.epoch(row[0]))
+    expected=set(range(start,end,STEP))
+    actual=set(stamps)
+    return {"expected":len(expected),"received":len(stamps),
+            "missing":len(expected-actual),"unexpected":len(actual-expected),
+            "duplicates":len(stamps)-len(actual),
+            "off_grid":sum(t%STEP!=0 for t in stamps),
+            "before_start":sum(t<start for t in stamps),
+            "at_or_after_end":sum(t>=end for t in stamps),
+            "expected_first":start,"expected_last":end-STEP,
+            "actual_first":min(stamps) if stamps else None,
+            "actual_last":max(stamps) if stamps else None}
+
+def fetch_bars(gecko,start,end,diagnostics=None):
     result=[]
     for chain,(network,_) in d.NETWORKS.items():
+        if diagnostics is not None:
+            diagnostics[chain]={"status":"REQUESTED"}
         body=gecko.get(d.GECKO+"/networks/"+network+"/pools/"+POOLS[chain]+"/ohlcv/minute",
-                        {"aggregate":5,"limit":(end-start)//STEP,"before_timestamp":end-1,"currency":"usd","token":"base"})
-        result.extend(normalize_bars(chain,body,start,end,int(time.time())))
+                        {"aggregate":5,"limit":(end-start)//STEP,"before_timestamp":end-1,"currency":"usd",
+                         "token":"base","include_empty_intervals":"true"})
+        if diagnostics is not None:
+            diagnostics[chain].update(grid_diagnostics(body,start,end))
+        normalized=normalize_bars(chain,body,start,end,int(time.time()))
+        if diagnostics is not None:
+            diagnostics[chain].update(status="PASS",zero_reported_volume=sum(r[7]=="0" for r in normalized))
+        result.extend(normalized)
     return result
 
 def fake_bars(start,end):
@@ -342,10 +370,10 @@ def synthetic(store):
     return {"status":"PASS","bar_rows":total,"bar_partitions":2,"chain_observations":558,
             "snapshot_rows":6,"snapshot_missing_slots":1,"replay_new_rows":0,"privacy":"PASS","integrity":"PASS","market_data_written":False}
 
-def market_probe(session):
+def market_probe(session,diagnostics=None):
     gecko=d.GeckoClient(session);now=int(time.time());end=cutoff(now)
     pools=pool_registry(gecko)
-    rows=fetch_bars(gecko,end-DAY,end);validate_bars(rows,end-DAY,end)
+    rows=fetch_bars(gecko,end-DAY,end,diagnostics);validate_bars(rows,end-DAY,end)
     snap_now=int(time.time());snap=snapshot_fetch(session,pools)
     slot=snap_now//SLOT*SLOT;validate_snapshots([{"slot":slot,"rows":snap}],slot//DAY*DAY)
     chain_now=int(time.time());chain=chain_fetch(session,chain_now);validate_chain(chain,chain_now//DAY*DAY)
@@ -359,7 +387,8 @@ def main():
     try:
         if args.mode=="market_probe":
             with requests.Session() as session:
-                report.update(market_probe(session))
+                report["bar_grid"]={}
+                report.update(market_probe(session,report["bar_grid"]))
         else:
             if args.mode=="collect":
                 require(os.environ.get("MIC_DEX_RESEARCH_APPROVAL")==APPROVAL,"PROVIDER_RIGHTS_NOT_CONFIRMED")
@@ -376,7 +405,8 @@ def main():
                         for kind in KINDS:
                             folders[kind]=store.folder(store.root,"dex_"+kind+"_v1")
                             initial=(end//DAY if kind=="bars" else now//DAY)*DAY
-                            starts[kind]=registry(store,folders[kind],kind,initial,pools,"PUBLIC_DEX_APIS")
+                            source="PUBLIC_DEX_APIS_PROVIDER_EMPTY_INTERVALS" if kind=="bars" else "PUBLIC_DEX_APIS"
+                            starts[kind]=registry(store,folders[kind],kind,initial,pools,source)
                         bars=collect_bars(store,folders["bars"],starts["bars"],end,lambda a,b:fetch_bars(gecko,a,b))
                         now=int(time.time());chain=collect_chain(store,folders["chain"],now,lambda t:chain_fetch(market,t))
                         now=int(time.time());snap=collect_snapshots(store,folders["snapshots"],now,lambda:snapshot_fetch(market,pools))

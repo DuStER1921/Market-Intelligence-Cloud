@@ -39,6 +39,40 @@ class DexCollectorTests(unittest.TestCase):
             c.normalize_bars("Solana",{"data":{"attributes":{"ohlcv_list":rows}}},
                              START,START+2*STEP,START+2*STEP)
 
+    def test_provider_empty_interval_request_keeps_exact_grid(self):
+        # Provider-returned zero volume is allowed; no local gap filling.
+        rows=[[START,10,10,10,10,0],[START+STEP,10,12,9,11,100]]
+        gecko=Mock()
+        gecko.get.return_value={"data":{"attributes":{"ohlcv_list":rows}}}
+        diagnostics={}
+        result=c.fetch_bars(gecko,START,START+2*STEP,diagnostics)
+        self.assertEqual(len(result),6)
+        self.assertEqual(gecko.get.call_count,3)
+        for call in gecko.get.call_args_list:
+            self.assertEqual(call.args[1]["include_empty_intervals"],"true")
+            self.assertEqual(call.args[1]["limit"],2)
+            self.assertEqual(call.args[1]["before_timestamp"],START+2*STEP-1)
+        self.assertEqual([x["zero_reported_volume"] for x in diagnostics.values()],[1,1,1])
+        self.assertTrue(all(x["missing"]==0 and x["status"]=="PASS" for x in diagnostics.values()))
+
+    def test_provider_still_missing_grid_fails_with_diagnostics(self):
+        rows=[[START-STEP,10,12,9,11,100],[START+STEP,10,12,9,11,100]]
+        gecko=Mock()
+        gecko.get.return_value={"data":{"attributes":{"ohlcv_list":rows}}}
+        diagnostics={}
+        with self.assertRaisesRegex(StorageError,"DEX_BAR_GRID"):
+            c.fetch_bars(gecko,START,START+2*STEP,diagnostics)
+        self.assertEqual(gecko.get.call_count,1)
+        self.assertEqual(diagnostics["Solana"]["missing"],1)
+        self.assertEqual(diagnostics["Solana"]["unexpected"],1)
+        self.assertEqual(diagnostics["Solana"]["before_start"],1)
+        self.assertNotEqual(diagnostics["Solana"]["status"],"PASS")
+
+    def test_grid_diagnostics_detect_duplicates_and_open_bar(self):
+        rows=[[t,10,12,9,11,100] for t in (START,START,START+2*STEP)]
+        result=c.grid_diagnostics({"data":{"attributes":{"ohlcv_list":rows}}},START,START+2*STEP)
+        self.assertEqual((result["missing"],result["duplicates"],result["at_or_after_end"]),(1,1,1))
+
     def test_bad_geometry(self):
         with self.assertRaisesRegex(StorageError,"DEX_BAR_GEOMETRY"):
             c.normalize_bars("Solana",{"data":{"attributes":{"ohlcv_list":[[START,10,9,8,11,100]]}}},
