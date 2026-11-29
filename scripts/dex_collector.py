@@ -345,7 +345,7 @@ def synthetic(store):
 def market_probe(session):
     gecko=d.GeckoClient(session);now=int(time.time());end=cutoff(now)
     pools=pool_registry(gecko)
-    rows=fetch_bars(gecko,end-48*STEP,end);validate_bars(rows,end-48*STEP,end)
+    rows=fetch_bars(gecko,end-DAY,end);validate_bars(rows,end-DAY,end)
     snap_now=int(time.time());snap=snapshot_fetch(session,pools)
     slot=snap_now//SLOT*SLOT;validate_snapshots([{"slot":slot,"rows":snap}],slot//DAY*DAY)
     chain_now=int(time.time());chain=chain_fetch(session,chain_now);validate_chain(chain,chain_now//DAY*DAY)
