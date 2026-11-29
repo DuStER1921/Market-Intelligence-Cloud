@@ -29,7 +29,10 @@ def day_name(day):
 def decimal_string(value):
     d=number(value)
     require(len(d.as_tuple().digits)<=40 and -30<=d.as_tuple().exponent<=30,"NUMERIC_RANGE")
-    return "0" if not d else format(d.normalize(),"f")
+    if not d:
+        return "0"
+    text=format(d,"f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 def normalize(symbol,rows,start,end,observed):
     require(start<end and start%STEP==end%STEP==0 and type(observed) is int and observed>=end,"INVALID_FETCH_WINDOW")
@@ -97,14 +100,17 @@ def inventory(store,folder,start,symbols):
         require(day>=start and day%DAY==0 and day<end<=day+DAY and end%STEP==0
             and name==day_name(day) and day not in result,"INVALID_OR_DUPLICATE_PARTITION")
         expected=partition_props(day,end,symbols)
-        require(props=={"mic_schema":SCHEMA,"sha256":props.get("sha256"),**expected},"PARTITION_PROPERTIES")
+        import re
+        require(isinstance(props.get("sha256"),str) and re.fullmatch(r"[a-f0-9]{64}",props["sha256"])
+            and props=={"mic_schema":SCHEMA,"sha256":props["sha256"],**expected},"PARTITION_PROPERTIES")
         store.verify_meta(meta,folder,name,GZIP)
         require(natural(meta.get("size"))>0,"EMPTY_PARTITION")
         result[day]=(meta,end)
     require(registry_count==1,"REGISTRY_COUNT")
-    for i,day in enumerate(sorted(result)):
+    days=sorted(result)
+    for i,day in enumerate(days):
         require(day==start+i*DAY,"HISTORICAL_PARTITION_GAP")
-        if day!=max(result):
+        if day!=days[-1]:
             require(result[day][1]==day+DAY,"UNSEALED_HISTORICAL_PARTITION")
     return result
 
