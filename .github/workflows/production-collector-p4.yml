@@ -1,0 +1,71 @@
+name: PRODUCTION COLLECTOR P4 DEX ONCHAIN
+on:
+  push:
+    branches: [main]
+    paths:
+      - requirements.txt
+      - scripts/dex_collector.py
+      - scripts/dex_feed_probe.py
+      - scripts/partition_store.py
+      - scripts/drive_storage.py
+      - tests/test_dex_collector.py
+      - .github/workflows/production-collector-p4.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Synthetic storage or public feed probe; collection requires rights approval
+        type: choice
+        required: true
+        options:
+          - synthetic
+          - market_probe
+          - collect
+        default: synthetic
+permissions:
+  contents: read
+concurrency:
+  group: mic-private-storage
+  cancel-in-progress: false
+jobs:
+  collector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Offline safety tests
+        run: |
+          python -m compileall -q scripts tests
+          python -m unittest discover -s tests -v
+      - name: Public DEX probe without storage
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'market_probe'
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.dex_collector market_probe | tee dex-quality.json
+      - name: Private synthetic or approved collection
+        if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'synthetic' || inputs.mode == 'collect')
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+          MIC_DEX_RESEARCH_APPROVAL: ${{ vars.MIC_DEX_RESEARCH_APPROVAL }}
+          COLLECTOR_MODE: ${{ inputs.mode }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.dex_collector "$COLLECTOR_MODE" | tee dex-quality.json
+      - name: Upload sanitized quality report only
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: dex-collector-quality
+          path: dex-quality.json
+          if-no-files-found: ignore
+          retention-days: 7
