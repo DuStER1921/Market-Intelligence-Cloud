@@ -348,3 +348,11 @@ and https://docs.alpaca.markets/us/docs/about-market-data-api .
 15 additional offline tests, 128 total expected; actual test results pending.
 P1/P2 independent replay, provider rights, full real-data storage validation,
 P3 live checks and production scheduling remain separate gates.
+
+
+## P3 synthetic acceptance evidence (2026-11-29)
+
+Run 46293216281 failed during dependency installation: lxml 6.2.1 source build required libxml2/libxslt development libraries. Pinning the previously successful lxml 6.2.0 wheel resolved the installation issue. P3 CI now also triggers on requirements changes.
+Run 46300287503: 128/128 offline tests, synthetic PASS, 1,440 intraday rows and 54 daily rows across four partitions, zero new rows on replay, privacy and integrity PASS. No market data written; production schedule remains disabled.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46300287503/job/141463405855
+Next gate: manual P3 market_probe for 12 intraday and 27 daily SIP symbols. Outside market hours this qualifies the latest completed session, not live current-session latency. Rights gate remains unchanged.
