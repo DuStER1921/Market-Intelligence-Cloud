@@ -1,6 +1,7 @@
 """P4: fixed-pool DEX and chain research collector; bounded, private, no schedule."""
 import argparse
 import csv
+from decimal import Decimal
 import io
 import json
 import os
@@ -92,7 +93,7 @@ def normalize_bars(chain,body,start,end,observed):
     for row in rows:
         require(isinstance(row,list) and len(row)==6,"DEX_BAR_SCHEMA")
         t=d.epoch(row[0]);vals=[amount(v,i<4) for i,v in enumerate(row[1:])]
-        o,h,l,c=map(d.num,vals[:4])
+        o,h,l,c=map(Decimal,vals[:4])
         require(h>=max(o,l,c) and l<=min(o,h,c),"DEX_BAR_GEOMETRY")
         result.append((chain,POOLS[chain],str(t),*vals,str(observed)))
     result.sort(key=lambda r:int(r[2]))
@@ -231,10 +232,10 @@ def validate_chain(rows,day):
 def snapshot_row(body,chain,reg,observed):
     network,dex_chain=d.NETWORKS[chain];p=reg[chain]
     quality=d.pair_quality(body,network,dex_chain,p["pool"],p["base"],p["quote"])
-    require(quality["same_orientation"],"DEX_SNAPSHOT_ORIENTATION")
     pair=next(x for x in body["pairs"] if x["chainId"]==dex_chain and d.pool_id(x["pairAddress"],network)==p["pool"])
     return {"chain":chain,"pool":p["pool"],"observed":observed,"price_usd":amount(pair["priceUsd"],True),
             "liquidity_usd":amount(pair["liquidity"]["usd"],True),
+            "orientation":"same" if quality["same_orientation"] else "reversed",
             "windows":{w:{"volume_usd":amount(pair["volume"][w]),"buys":d.count(pair["txns"][w]["buys"]),
                           "sells":d.count(pair["txns"][w]["sells"])} for w in ("m5","h1","h24")}}
 
@@ -251,11 +252,11 @@ def validate_snapshots(slots,day):
                 and slot>previous and len(rows)==len(POOLS),"SNAPSHOT_SLOT_IDENTITY")
         previous=slot
         for r,chain in zip(rows,POOLS):
-            require(set(r)=={"chain","pool","observed","price_usd","liquidity_usd","windows"}
+            require(set(r)=={"chain","pool","observed","price_usd","liquidity_usd","orientation","windows"}
                     and r["chain"]==chain and r["pool"]==POOLS[chain] and type(r["observed"]) is int
                     and slot<=r["observed"]<slot+SLOT,"SNAPSHOT_IDENTITY")
             require(amount(r["price_usd"],True)==r["price_usd"] and amount(r["liquidity_usd"],True)==r["liquidity_usd"]
-                    and set(r["windows"])=={"m5","h1","h24"},"SNAPSHOT_VALUES")
+                    and r["orientation"] in ("same","reversed") and set(r["windows"])=={"m5","h1","h24"},"SNAPSHOT_VALUES")
             for w in r["windows"].values():
                 require(set(w)=={"volume_usd","buys","sells"} and amount(w["volume_usd"])==w["volume_usd"],"SNAPSHOT_WINDOW")
                 d.count(w["buys"]);d.count(w["sells"])
@@ -288,7 +289,8 @@ def collect_snapshots(store,folder,now,fetch):
     meta,old=read_json_partition(store,folder,day,"snapshots",validate_snapshots)
     batches=old or []
     if batches and batches[-1]["slot"]==slot:
-        return {"status":"PASS","outcome":"unchanged","slots":len(batches)}
+        return {"status":"PASS","outcome":"unchanged","slots":len(batches),
+                "missing_slots_since_midnight":(slot-day)//SLOT+1-len(batches),"backfill":"NOT_POSSIBLE"}
     require(not batches or batches[-1]["slot"]<slot,"SNAPSHOT_CLOCK_REGRESSION")
     rows=fetch()
     merged=batches+[{"slot":slot,"rows":rows}];validate_snapshots(merged,day)
@@ -303,7 +305,7 @@ def fake_chain(now):
             for c in POOLS for m in METRICS]
 
 def fake_snapshots(now):
-    return [{"chain":c,"pool":p,"observed":now,"price_usd":"10","liquidity_usd":"100000",
+    return [{"chain":c,"pool":p,"observed":now,"price_usd":"10","liquidity_usd":"100000","orientation":"same",
              "windows":{w:{"volume_usd":"100","buys":10,"sells":5} for w in ("m5","h1","h24")}}
             for c,p in POOLS.items()]
 
