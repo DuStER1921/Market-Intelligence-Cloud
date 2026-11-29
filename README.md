@@ -423,3 +423,48 @@ Next gate: manual P4 market_probe, fixed pool identity, 288 closed bars per pool
 Run 46308149314: 143/143 offline tests passed; real DEX market probe failed with DEX_BAR_GRID. Exact pool and discrepancy were not reported, so root cause is unconfirmed. GeckoTerminal supports include_empty_intervals; request it explicitly to obtain provider-returned empty intervals. Do not generate local candles or reduce exact 288-bar qualification per pool. Zero reported USD volume is not proof of a trade; provider-returned empty intervals may contain carried prices and must not be interpreted as executed trades. Real bars registry records the new source policy; synthetic registry and existing files remain unchanged. Per-pool counts report missing, duplicate, unexpected and out-of-window timestamps even on failure; no prices or raw bodies. Three regression tests added (146 total expected). No schedule, no actual market data storage.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46308149314/job/141488165878
 Public API: https://api.geckoterminal.com/docs/index.html
+
+
+## P4 market acceptance evidence (2026-11-29)
+
+Run 46312689878: 146/146 offline tests, fixed pools 3/3, 864/864
+closed bars, 279 chain observations and three snapshots. All grid
+errors zero, one provider-reported zero-volume Ethereum interval,
+six Gecko requests, zero 429 and retries. No real market data stored.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46312689878/job/141502466094
+P4 source qualification PASS; durable production collection is still gated.
+
+## P5A macro/news source qualification candidate
+
+First qualify 18 FRED graph CSV series (rates, dollar, volatility,
+credit, oil, inflation, labor, output, consumption, GDP), five official
+RSS feeds (Fed monetary policy and speeches, BLS, BEA, ECB), and one
+GDELT DOC ArtList 24-hour query sample. Manual source test only, no
+credentials, no persistent storage, no schedule. Fixed endpoints,
+bounded response size, no redirect or rate-limit bypass; every source
+reports its own PASS/FAIL without printing raw values or headlines.
+Missing values are not filled. FRED dates are observation dates,
+latest vintage is not a historical information set; ALFRED vintage API
+requires separate key/qualification. RSS publication times are separate
+from collector observation time; date-only or timezone-unknown is
+explicit, Atom updated is not publication. GDELT seendate is provider
+index observation, not publication; 250-record cap is marked and the
+query is not exhaustive. No fabricated consensus/surprise values,
+no causal attribution, no full article downloads. Provider/exchange
+rights remain a separate gate for durable storage (including licensed
+third-party FRED series). P5B will implement persistent observed
+vintages and event metadata after source qualification; no real
+collectors or existing dashboards changed.
+
+Manual workflow P5A MACRO NEWS SOURCE QUALIFICATION:
+.github/workflows/macro-news-source-test.yml
+15 additional offline tests, 161 total expected (verify CI).
+
+Sources:
+https://fred.stlouisfed.org/docs/api/fred/series/observations.html
+https://fred.stlouisfed.org/docs/api/fred/series/vintagedates.html
+https://www.federalreserve.gov/feeds/feeds.htm
+https://www.bls.gov/help/hlp_rss.htm
+https://www.bea.gov/index.php/resources/for-developers
+https://www.ecb.europa.eu/home/html/rss.en.html
+https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/

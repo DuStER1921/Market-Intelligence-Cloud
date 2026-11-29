@@ -1,0 +1,46 @@
+name: P5A MACRO NEWS SOURCE QUALIFICATION
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/macro_news_probe.py
+      - tests/test_macro_news_probe.py
+      - .github/workflows/macro-news-source-test.yml
+      - requirements.txt
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mic-macro-news-source-test
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Offline safety tests
+        run: |
+          python -m compileall -q scripts tests
+          python -m unittest discover -s tests -v
+      - name: Macro and news source qualification without storage
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.macro_news_probe | tee macro-news-quality.json
+      - name: Upload sanitized quality report only
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: macro-news-quality
+          path: macro-news-quality.json
+          if-no-files-found: ignore
+          retention-days: 7
