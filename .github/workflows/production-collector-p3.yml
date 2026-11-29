@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - requirements.txt
       - scripts/stock_collector.py
       - tests/test_stock_collector.py
       - .github/workflows/production-collector-p3.yml
