@@ -289,3 +289,17 @@ First run synthetic, then market_probe; assess reports before any real write.
 Do not enable cron until actual provider rights, real readback/replay,
 measured compression, catchup and seven-day pilot gates pass. No production
 schedule at this commit. Tests and live evidence must be verified separately.
+
+
+## P1/P2 synthetic acceptance evidence (2026-11-29)
+
+Run 46279905838: 111/111 offline tests passed; live synthetic append failed
+because the Drive multipart PATCH path duplicated `/files`. Fixed in
+67aad0b8ccbfbbb43000927a38b21b8199c043d6; two regression tests added in
+84b806d0499b341673b34c8edf1af6eb747325f1.
+Run 46290008188: 113/113 offline tests, synthetic PASS, 7,857 rows,
+2 partitions, zero new rows on replay, privacy and integrity PASS.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46290008188/job/141431243737
+Real Binance probe in the production collector is still pending. No real
+market data written; rights approval gate and production schedule unchanged.
+Next: manual market_probe; then independent replay and real-collection gates.
