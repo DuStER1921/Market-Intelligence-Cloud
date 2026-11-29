@@ -46,7 +46,6 @@ class PartitionStore:
         self.root=valid_id(root)
         self.parent=valid_id(parent)
         self.drive.verify_root(self.root,self.parent)
-        self.allocated=0
 
     def children(self,parent):
         return self.drive.list("'"+valid_id(parent)+"' in parents and trashed = false")
@@ -65,6 +64,8 @@ class PartitionStore:
         return meta
 
     def folder(self,parent,name):
+        require(parent==self.root,"OUTSIDE_STORAGE_ROOT")
+        self.drive.verify_root(self.root,self.parent)
         props={"mic_schema":SCHEMA,"kind":"dataset"}
         found=self.lookup(parent,name)
         if found is None:
@@ -123,7 +124,9 @@ class PartitionStore:
         require(not ({"mic_schema","sha256"} & set(extra)),"RESERVED_PROPERTY")
         props={"mic_schema":SCHEMA,"sha256":digest(data),**extra}
         self.drive.verify_root(self.root,self.parent)
-        self.drive.private(parent)
+        owner=self.drive.private(parent)
+        require(parent==self.root or (owner.get("parents")==[self.root] and owner.get("mimeType")==MIME_FOLDER
+                and owner.get("appProperties")=={"mic_schema":SCHEMA,"kind":"dataset"}),"OUTSIDE_STORAGE_ROOT")
         found=self.lookup(parent,name)
         if found:
             old,raw=self.read(parent,name,mime,found)
