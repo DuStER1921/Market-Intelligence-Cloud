@@ -297,10 +297,13 @@ def market_probe(now,headers):
         symbols=symbols_for(kind)
         rows=fetch_real(kind,symbols,session,expected,headers,cal)
         validate_rows(rows,symbols,session,expected,kind,cal)
+        if kind=="intraday" and not complete:
+            age=(pd.Timestamp.now(tz="UTC")-(expected[-1]+STEP)).total_seconds()
+            require(0<=age<=27*60,"STALE_DELAYED_STOCK_PROBE")
         result[kind]={"session":session_name(session),"symbols":len(symbols),"rows":len(rows),
                       "bars_per_symbol":len(expected),"session_complete":complete,"missing":0,
                       "cutoff_utc":iso(expected[-1]+STEP) if kind=="intraday" else None,
-                      "scope":"current_delayed" if kind=="intraday" and session_name(session)==utc(now).tz_convert(NY).date().isoformat() else "completed_session"}
+                      "scope":"current_delayed" if kind=="intraday" and not complete else "completed_session"}
     return {"status":"PASS","datasets":result,"market_data_written":False}
 
 def main():
