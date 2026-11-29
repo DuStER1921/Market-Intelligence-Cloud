@@ -303,3 +303,48 @@ Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/4
 Real Binance probe in the production collector is still pending. No real
 market data written; rights approval gate and production schedule unchanged.
 Next: manual market_probe; then independent replay and real-collection gates.
+
+
+## P2 market acceptance and P3 stock collector candidate (2026-11-29)
+
+P2 production collector market_probe passed 113/113 tests and 324/324
+closed 5-minute bars for all 27 symbols; no market data stored:
+https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46290615680/job/141433150604
+
+P3 uses the existing Alpaca SIP data API and PartitionStore, with no additional
+dependency, secret or infrastructure. Separate dataset folders:
+stocks_sip_intraday_v1 (12 instruments, regular-session raw 5-minute bars)
+and stocks_sip_daily_v1 (27 ETFs, raw daily OHLCV/VWAP/count plus adjusted
+close as observed at retrieval). The 27-symbol daily SIP extension needs
+live qualification; Yahoo remains an independent research probe, not a
+production storage source. Do not chain separately captured adjusted close
+snapshots into a total-return series: later corporate actions may change
+adjustments; future research needs a coherent adjustment vintage or a
+corporate-action-aware return calculation. VWAP times raw volume is a
+turnover estimate, not fund flows.
+
+XNYS calendar: UTC timestamps, New York session labels, DST, holidays,
+early closes; 17-minute delayed cutoff, including final bars after close;
+daily bars eligible from the next NY calendar date. Current partial session
+and prior completed sessions are distinguished. Fixed registry, exact grid,
+full prefix comparison, immutable completed sessions, first retrieval time,
+bounded three-session catchup per dataset/run, same single-writer concurrency
+group. Provider revisions fail closed; no silent overwrite or IEX fallback.
+Existing project quota and privacy gates retained.
+
+Run PRODUCTION COLLECTOR P3 STOCKS manually:
+- synthetic: separate fake-data folders, November 25 and 27, 2026,
+  78+42 intraday bars per symbol (1440 total), 54 daily rows; holiday,
+  partial session append, rollover and replay.
+- market_probe: current eligible delayed partial session or last completed
+  session plus last completed daily session; no real data saved.
+- collect: disabled unless MIC_ALPACA_RESEARCH_APPROVAL equals
+  PRIVATE_RESEARCH_RIGHTS_CONFIRMED_V1. Do not enable until applicable
+  provider and exchange retention/non-display rights and owner approval
+  are confirmed. No public redistribution, no orders, no schedule.
+
+Sources: https://docs.alpaca.markets/us/reference/stockbars
+and https://docs.alpaca.markets/us/docs/about-market-data-api .
+15 additional offline tests, 128 total expected; actual test results pending.
+P1/P2 independent replay, provider rights, full real-data storage validation,
+P3 live checks and production scheduling remain separate gates.
