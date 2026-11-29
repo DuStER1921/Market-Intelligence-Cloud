@@ -77,6 +77,7 @@ def registry_value(symbols,start,source):
 def registry(store,folder,symbols,initial,source):
     meta=store.lookup(folder,REGISTRY)
     if meta is None:
+        require(not store.children(folder),"MISSING_REGISTRY_WITH_EXISTING_DATA")
         value=registry_value(symbols,initial,source)
         store.write(folder,REGISTRY,JSON,json_bytes(value),{"kind":"registry"})
     else:
@@ -245,7 +246,8 @@ def main():
                         start=registry(store,folder,SYMBOLS,(cutoff//DAY-1)*DAY,"BINANCE_SPOT_PUBLIC_REST")
                         result=collect_until(store,folder,SYMBOLS,start,cutoff,
                                              lambda symbols,a,b:binance_fetch(market,symbols,a,b))
-                        report.update(result,market_data_written=bool(result["created"] or result["updated"]))
+                        report.update(result,market_data_written=bool(result["created"] or result["updated"]),
+                                      cutoff_age_seconds=(int(time.time()*1000)-cutoff)/1000)
     except Exception as exc:
         # Do not print provider bodies, credentials, private IDs, raw prices or tracebacks.
         report.update(status="FAIL",error_type=type(exc).__name__)
