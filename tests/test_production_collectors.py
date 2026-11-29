@@ -208,6 +208,39 @@ class StorageTests(unittest.TestCase):
             with self.assertRaisesRegex(d.StorageError,"IMMUTABLE_OBJECT"):
                 self.s.write(FOLDER,"day.csv.gz",p.GZIP,b"new",{"state":"open"},old)
         self.drive.request.assert_not_called()
+    def test_multipart_update_exact_upload_endpoint(self):
+        file_id="fileABC12345"
+        data=p.pack(b"new data")
+        old={"id":file_id,"appProperties":{"state":"open"}}
+        props={"mic_schema":p.SCHEMA,"sha256":d.digest(data),"state":"sealed"}
+        new={"id":file_id,"appProperties":props}
+        response=Mock(status_code=200)
+        response.json.return_value={"id":file_id}
+        self.drive.request.return_value=response
+        with patch.object(self.s,"lookup",side_effect=[old,new]), \
+             patch.object(self.s,"read",side_effect=[(old,b"old"),(new,data)]), \
+             patch.object(self.s,"check_budget"):
+            self.assertEqual(self.s.write(FOLDER,"day.csv.gz",p.GZIP,data,{"state":"sealed"},old),"updated")
+        self.drive.request.assert_called_once()
+        args,kwargs=self.drive.request.call_args
+        self.assertEqual(args,("PATCH","https://www.googleapis.com/upload/drive/v3/files/"+file_id))
+        self.assertEqual(kwargs["params"],{"uploadType":"multipart","fields":d.FIELDS})
+        self.assertTrue(kwargs["headers"]["Content-Type"].startswith("multipart/related; boundary="))
+        self.assertIn(data,kwargs["data"])
+        self.assertIn(d.digest(data).encode(),kwargs["data"])
+
+    def test_multipart_update_http_failure_stops_without_retry(self):
+        old={"id":"fileABC12345","appProperties":{"state":"open"}}
+        self.drive.request.return_value=Mock(status_code=404)
+        with patch.object(self.s,"lookup",return_value=old), \
+             patch.object(self.s,"read",return_value=(old,b"old")) as read, \
+             patch.object(self.s,"check_budget"):
+            with self.assertRaisesRegex(d.StorageError,"^PARTITION_UPDATE_HTTP_404$"):
+                self.s.write(FOLDER,"day.csv.gz",p.GZIP,p.pack(b"new"),{"state":"open"},old)
+        self.drive.request.assert_called_once()
+        read.assert_called_once()
+        self.drive.create.assert_not_called()
+
     def test_incomplete_drive_listing_rejected(self):
         real=d.Drive(Mock(),"test-token")
         with patch.object(real,"json",return_value={"files":[],"incompleteSearch":True}):
