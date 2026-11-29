@@ -409,3 +409,10 @@ Bridge flows, wallet flow attribution and production soak are not enabled.
 Sources: https://api.geckoterminal.com/docs/index.html ,
 https://api-docs.defillama.com/llms-free.txt ,
 https://docs.dexscreener.com/api/reference .
+
+
+## P4 synthetic acceptance evidence (2026-11-29)
+
+Run 46306902957: 143/143 offline tests, synthetic PASS, 873 bar rows across two daily partitions, 558 chain observations, six snapshot rows, one intentionally missing snapshot slot, zero new rows on replay, privacy and integrity PASS. No real market data written; production schedule remains disabled.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46306902957/job/141484223555
+Next gate: manual P4 market_probe, fixed pool identity, 288 closed bars per pool (864 total), 279 daily observations and three snapshots. Provider rights approval remains required for durable market-data collection.
