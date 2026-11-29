@@ -76,11 +76,11 @@ class Drive:
         token=None
         seen=set()
         for _ in range(20):
-            params={"q":q,"spaces":"drive","pageSize":100,"fields":"nextPageToken,files("+FIELDS+")"}
+            params={"q":q,"spaces":"drive","pageSize":100,"fields":"nextPageToken,incompleteSearch,files("+FIELDS+")"}
             if token:
                 params["pageToken"]=token
             b=self.json("GET",API+"/files",params=params)
-            require(isinstance(b.get("files"),list),"INVALID_LIST_RESPONSE")
+            require(isinstance(b.get("files"),list) and b.get("incompleteSearch") is not True,"INVALID_LIST_RESPONSE")
             result.extend(b["files"])
             token=b.get("nextPageToken")
             if not token:
@@ -116,7 +116,7 @@ class Drive:
             boundary="mic-"+digest(data)[:32]
             raw=(("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n").encode()
                  +json.dumps(metadata,separators=(",",":")).encode()
-                 +("\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n").encode()
+                 +("\r\n--"+boundary+"\r\nContent-Type: "+metadata.get("mimeType","application/json")+"\r\n\r\n").encode()
                  +data+("\r\n--"+boundary+"--\r\n").encode())
             url=UPLOAD
             kwargs={"data":raw,"headers":{"Content-Type":"multipart/related; boundary="+boundary},
