@@ -221,3 +221,71 @@ Only sanitized status is published, no Drive IDs, OAuth secrets or market data.
 No scheduled workflow, production collector, provider redistribution approval,
 partition/backfill implementation, real market data storage or private dashboard
 publication is enabled yet.
+
+
+## P1/P2 — Production collector candidate (manual gates)
+
+The production OAuth token passed 84/84 tests and private storage acceptance,
+including unchanged canary, exact SHA-256 readback and zero duplicates:
+https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46186758595/job/141108294137
+
+New modules: `scripts/partition_store.py`, `scripts/binance_collector.py`,
+`tests/test_production_collectors.py`. No additional dependency, service,
+secret, scope or schedule. Existing acceptance workflows remain intact.
+
+**PRODUCTION COLLECTOR P1 P2** supports:
+- Push CI: offline tests only (no secrets or network market requests).
+- Manual `synthetic`: private Drive integration using a separate app-created
+  `p1_p2_synthetic_v1` folder, 27 symbols, fake prices, fixed 2020-01-01/02
+  dates, initial partial partition, append, rollover, replay, exact readback.
+- Manual `market_probe`: 12 closed real 5-minute bars per 27 fixed Binance
+  Spot USDT pairs; validation only, no Google credentials or raw data writes.
+- Manual `collect`: implemented but blocked unless repository variable
+  MIC_BINANCE_RESEARCH_APPROVAL equals PRIVATE_RESEARCH_RIGHTS_CONFIRMED_V1.
+  Do not set it until applicable REST market-data retention/use rights are
+  clarified and owner approves private research collection. No live trading,
+  order execution, public redistribution, or automated signals. Binance
+  Vision dataset terms (2026-08-26) restrict use; applicability to public REST
+  endpoints must not be assumed. See:
+  https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md
+  https://github.com/binance/binance-public-data/issues/502
+
+Data contract: UTC millisecond open/close, symbol, OHLC, base and quote volume,
+trade count, taker-buy base and quote volume, observed_at_ms (first successful
+retrieval, not exchange publication time; never backdate it). Exact decimal
+strings; deterministic gzip CSV, fixed universe registry and schema. No raw
+market prices, folder IDs, balances, tokens or account usage in reports.
+
+Storage: one direct dataset folder under the verified private storage root,
+one gzip CSV per UTC day for all 27 symbols. Immutable registry anchors the
+start date (previous UTC day at first approved real run); once a day is complete
+it is sealed and never overwritten. Only current incomplete day can be updated,
+with exact previous metadata verification, overlapping market bars checked
+for discrepancies, preserved observations, multipart metadata/media update
+on the same Drive ID, privacy and byte-for-byte SHA-256 readback. No deletes.
+Checkpoint is derived from latest validated durable partition; no separate
+cursor to lose. A gap inside existing historical partitions, duplicates,
+unexpected source revisions, missing registry or unreadable data fail closed.
+Backfill at most three UTC partitions per execution, 27 bounded requests/day,
+no rate-limit bypass; incomplete backlog yields CATCHUP_REQUIRED, not PASS.
+A replay at same cutoff reads existing data without a write. Single writer
+GitHub concurrency group mic-private-storage across storage and collector
+workflows. External concurrent edits are not supported; Drive list visibility
+and cross-job exactly-once behavior must be tested; ambiguous create/update
+outcomes are not blindly retried with a new ID. Historical partition metadata
+is checked every run, latest bytes are revalidated; full historical audit,
+tail deletion detection, month sharding/multi-year indexing are future gates.
+
+Quota: app-visible logical bytes under dedicated storage root <=1 GB; minimum
+2 GB free across account services using Drive about.storageQuota. Fail closed
+on missing quota fields; no automatic purchases or removal. Conservative
+incoming-byte budget even for updates; physical revisions and other Drive
+data count in account quota, not necessarily in project logical bytes. Bounded
+2 MB compressed/8 MB uncompressed file, 64 directories, existing 2,000-item
+per-list cap; scale by monthly/yearly sharding before reaching these caps.
+No paid runner, server, database or added package.
+
+First run synthetic, then market_probe; assess reports before any real write.
+Do not enable cron until actual provider rights, real readback/replay,
+measured compression, catchup and seven-day pilot gates pass. No production
+schedule at this commit. Tests and live evidence must be verified separately.
