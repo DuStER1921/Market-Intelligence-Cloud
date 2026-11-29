@@ -356,3 +356,56 @@ Run 46293216281 failed during dependency installation: lxml 6.2.1 source build r
 Run 46300287503: 128/128 offline tests, synthetic PASS, 1,440 intraday rows and 54 daily rows across four partitions, zero new rows on replay, privacy and integrity PASS. No market data written; production schedule remains disabled.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46300287503/job/141463405855
 Next gate: manual P3 market_probe for 12 intraday and 27 daily SIP symbols. Outside market hours this qualifies the latest completed session, not live current-session latency. Rights gate remains unchanged.
+
+
+## P3 market acceptance and P4 DEX collector candidate (2026-11-29)
+
+P3 market_probe passed all 128 tests, 12/12 SIP intraday instruments,
+504/504 closed bars (42 per symbol) and 27/27 daily ETF observations,
+zero missing, completed 2026-11-27 shortened session. No data stored.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46302440983/job/141470170809
+Current-session production latency and real storage are separate gates.
+
+P4 reuses PartitionStore and the existing paced public feed implementation.
+Fixed pool IDs are the three successful samples from DEX acceptance #4;
+no dynamic replacement or market-wide ranking. GeckoTerminal base/quote
+identity must match the immutable per-dataset registry on each real run;
+DexScreener verifies the token set, records source orientation explicitly.
+A reversed source is not equivalent to the Gecko base price or buy/sell
+direction. No synchronized price comparison is asserted.
+
+Datasets:
+- dex_bars_v1: 5-minute USD/base OHLCV for three fixed pools, one gzip CSV
+  per UTC day, strict closed grid, two-bar overlap and first observed time,
+  maximum two daily partitions per run, no invented zero-volume candles.
+- dex_chain_v1: one immutable gzip JSON vintage per UTC retrieval date,
+  all nine chain/metric series for the preceding 31 eligible days ending
+  UTC today minus two days. Repeated observations across vintages are
+  intentional: preserve revisions rather than rewriting history. Not
+  official point-in-time publication timestamps; missed vintages cannot
+  be reconstructed. Stablecoin nominal USD-peg supply, TVL USD and DEX
+  turnover are not measured net capital inflows.
+- dex_snapshots_v1: one gzip JSON file per UTC date, one observed batch
+  per 30-minute slot, per-pool observed timestamp, source orientation,
+  price, liquidity, rolling m5/h1/h24 volume and buy/sell counts. No
+  source timestamp supplied by DexScreener; do not treat rolling windows
+  as synchronized candles or add overlapping volumes. Missed slots remain
+  missing, not backfilled. Replay within a slot is read-only. Past snapshot
+  days are not touched by normal collection; their storage state is open,
+  not sealed. Cross-day snapshot gap audit and vintage completeness audit
+  remain future integration gates.
+
+Gecko pacing retained (20 seconds between starts, bounded 429 retry).
+Manual market_probe validates identities and 288 closed 5-minute bars
+per pool, 279 daily observations, three snapshots; no real writes.
+Synthetic mode exercises isolated folders and 873 bars, 558 chain
+observations across two vintages, six snapshot rows across two slots
+with one intentional missed slot, and zero new rows on replay.
+15 additional offline tests; expected total 143, confirm actual CI.
+Collect requires explicit repository variable MIC_DEX_RESEARCH_APPROVAL
+= PRIVATE_RESEARCH_RIGHTS_CONFIRMED_V1 after applicable retention/use
+rights and owner approval are confirmed. No schedule or new dependencies.
+Bridge flows, wallet flow attribution and production soak are not enabled.
+Sources: https://api.geckoterminal.com/docs/index.html ,
+https://api-docs.defillama.com/llms-free.txt ,
+https://docs.dexscreener.com/api/reference .
