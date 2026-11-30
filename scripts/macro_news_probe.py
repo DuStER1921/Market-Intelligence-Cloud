@@ -28,6 +28,23 @@ SERIES={
     "CPIAUCSL":75,"CPILFESL":75,"PCEPI":90,"PCEPILFE":90,
     "PAYEMS":75,"UNRATE":75,"ICSA":21,"INDPRO":75,"RSAFS":90,"GDPC1":180,
 }
+# Explicit native observation labels. Never request a frequency conversion.
+MONTHLY=frozenset(("CPIAUCSL","CPILFESL","PCEPI","PCEPILFE","PAYEMS","UNRATE","INDPRO","RSAFS"))
+QUARTERLY=frozenset(("GDPC1",))
+
+def observation_frequency(series):
+    require(series in SERIES,"UNKNOWN_SERIES")
+    return "monthly" if series in MONTHLY else "quarterly" if series in QUARTERLY else "weekly" if series=="ICSA" else "daily"
+
+def observation_start(series,asof):
+    start=asof-timedelta(days=1100)
+    frequency=observation_frequency(series)
+    if frequency=="monthly":
+        return start.replace(day=1)
+    if frequency=="quarterly":
+        return start.replace(month=1+3*((start.month-1)//3),day=1)
+    return start
+
 # Group only like frequencies; no resampling, aggregation or forward filling.
 FRED_GROUPS=(
     ("VIXCLS","DGS2","DGS10","DFF"),
@@ -150,7 +167,7 @@ def fred_probe(session,today):
     return results,{"requests_attempted":attempts,"planned_requests":len(FRED_GROUPS),
                     "circuit_open":stop,"method":"FREQUENCY_GROUPED_CSV"}
 
-def fred_api_rows(raw,series,asof,start):
+def fred_api_rows(raw,series,asof,start,diagnostics=None):
     body=json.loads(raw)
     require(isinstance(body,dict),"FRED_API_SCHEMA")
     stamp=asof.isoformat()
@@ -163,14 +180,27 @@ def fred_api_rows(raw,series,asof,start):
     require(isinstance(rows,list) and type(body.get("count")) is int
             and body["count"]==len(rows) and body.get("offset")==0
             and 0<len(rows)<=FRED_LIMIT,"FRED_API_INCOMPLETE_RESPONSE")
-    buffer=io.StringIO(newline="")
-    writer=csv.writer(buffer,lineterminator="\n")
-    writer.writerow(("observation_date",series))
+    frequency=observation_frequency(series)
+    # Collect date-only diagnostics before range validation. No response bodies,
+    # observation values or credentials in public reports.
+    days=[]
     for row in rows:
         require(isinstance(row,dict) and isinstance(row.get("date"),str)
                 and isinstance(row.get("value"),str),"FRED_API_ROW_SCHEMA")
         day=date.fromisoformat(row["date"])
+        require(day.isoformat()==row["date"],"FRED_API_DATE_FORMAT")
+        days.append(day)
+    if diagnostics is not None:
+        diagnostics.update(received_first=min(days).isoformat(),received_last=max(days).isoformat(),
+                           before_start=sum(d<start for d in days),after_end=sum(d>asof for d in days))
+    buffer=io.StringIO(newline="")
+    writer=csv.writer(buffer,lineterminator="\n")
+    writer.writerow(("observation_date",series))
+    for row,day in zip(rows,days):
         require(start<=day<=asof,"FRED_API_OBSERVATION_RANGE")
+        if frequency in ("monthly","quarterly"):
+            require(day.day==1 and (frequency!="quarterly" or day.month in (1,4,7,10)),
+                    "FRED_API_NATIVE_PERIOD_LABEL")
         first=date.fromisoformat(row["realtime_start"])
         last=date.fromisoformat(row["realtime_end"])
         require(first<=asof<=last,"FRED_API_ROW_VINTAGE")
@@ -186,18 +216,21 @@ def fred_api_probe(session,asof,key):
     if not isinstance(key,str) or re.fullmatch(r"[a-z0-9]{32}",key) is None:
         reason="FRED_API_KEY_REQUIRED" if not key else "FRED_API_KEY_FORMAT"
         return {s:{"status":"BLOCKED","reason":reason} for s in SERIES},health
-    start=asof-timedelta(days=1100);results={};failures=0
+    results={};failures=0
     for series in SERIES:
         if health["circuit_open"]:
             results[series]={"status":"BLOCKED","reason":"FRED_API_CIRCUIT_OPEN"}
             continue
         health["requests_attempted"]+=1
+        start=observation_start(series,asof)
+        details={"frequency":observation_frequency(series),"requested_start":start.isoformat(),
+                 "requested_end":asof.isoformat()}
         try:
             raw=fetch(session,FRED_API,{"series_id":series,"api_key":key,"file_type":"json",
                 "observation_start":start.isoformat(),"observation_end":asof.isoformat(),
                 "realtime_start":asof.isoformat(),"realtime_end":asof.isoformat(),
                 "units":"lin","output_type":1,"sort_order":"asc","limit":FRED_LIMIT,"offset":0})
-            results[series]=fred_api_rows(raw,series,asof,start)
+            results[series]=fred_api_rows(raw,series,asof,start,details)
             failures=0
         except Exception as exc:
             results[series]=guarded(lambda: (_ for _ in ()).throw(exc))
@@ -209,6 +242,7 @@ def fred_api_probe(session,asof,key):
             # 400 may be an invalid key or request; preserve failure, stop the batch
             # rather than submit the same broken credentials/contract repeatedly.
             health["circuit_open"]=failures>=2 or http in (400,401,403,429)
+        results[series].update(details)
     return results,health
 
 def source_url(value):

@@ -159,7 +159,17 @@ class MacroNewsTests(unittest.TestCase):
         self.assertTrue(all(v["reason"]=="FRED_API_KEY_REQUIRED" for v in q.values()))
 
     def test_fred_api_uses_official_host_only(self):
-        with patch.object(m,"fetch",return_value=json.dumps(self.api_body()).encode()) as fetch:
+        def provider_response(session,url,params):
+            b=self.api_body()
+            series=params["series_id"]
+            dates={"monthly":("2026-09-01","2026-10-01"),
+                   "quarterly":("2026-07-01","2026-10-01"),
+                   "weekly":("2026-11-14","2026-11-21")}.get(m.observation_frequency(series))
+            if dates:
+                for row,day in zip(b["observations"],dates):
+                    row["date"]=day
+            return json.dumps(b).encode()
+        with patch.object(m,"fetch",side_effect=provider_response) as fetch:
             q,h=m.fred_api_probe(Mock(),TODAY,"a"*32)
         self.assertEqual(h["requests_attempted"],18)
         self.assertTrue(all(v["status"]=="PASS" for v in q.values()))
@@ -167,6 +177,57 @@ class MacroNewsTests(unittest.TestCase):
             self.assertEqual(call.args[1],m.FRED_API)
             self.assertEqual(call.args[2]["realtime_start"],TODAY.isoformat())
             self.assertNotIn("frequency",call.args[2])
+            self.assertEqual(call.args[2]["observation_start"],
+                             m.observation_start(call.args[2]["series_id"],TODAY).isoformat())
+
+    def test_observation_start_respects_native_frequency(self):
+        asof=date(2026,11,30)
+        self.assertEqual(m.observation_start("DGS10",asof),date(2023,11,26))
+        self.assertEqual(m.observation_start("ICSA",asof),date(2023,11,26))
+        for series in m.MONTHLY:
+            self.assertEqual(m.observation_start(series,asof),date(2023,11,1))
+        self.assertEqual(m.observation_start("GDPC1",asof),date(2023,10,1))
+        # No incident-date special cases: year/quarter transitions use same rule.
+        other=date(2028,3,3)
+        start=other-m.timedelta(days=1100)
+        self.assertEqual(m.observation_start("CPIAUCSL",other),start.replace(day=1))
+        self.assertEqual(m.observation_start("GDPC1",other),
+                         start.replace(month=1+3*((start.month-1)//3),day=1))
+
+    def test_native_monthly_and_quarterly_boundary_observations(self):
+        for series in sorted(m.MONTHLY|m.QUARTERLY):
+            with self.subTest(series=series):
+                start=m.observation_start(series,TODAY)
+                b=self.api_body()
+                b["observations"][0]["date"]=start.isoformat()
+                b["observations"][1]["date"]="2026-10-01"
+                q=m.fred_api_rows(json.dumps(b).encode(),series,TODAY,start)
+                self.assertEqual(q["first_observation"],start.isoformat())
+                self.assertEqual(q["observations"],2)
+
+    def test_native_period_rejects_bad_labels_and_out_of_range(self):
+        for series,invalid,reason in (
+            ("CPIAUCSL","2026-10-02","FRED_API_NATIVE_PERIOD_LABEL"),
+            ("GDPC1","2026-08-01","FRED_API_NATIVE_PERIOD_LABEL"),
+            ("CPIAUCSL","2023-10-01","FRED_API_OBSERVATION_RANGE"),
+            ("GDPC1","2023-07-01","FRED_API_OBSERVATION_RANGE"),
+            ("GDPC1","2027-01-01","FRED_API_OBSERVATION_RANGE"),
+            ("DGS10","2020-01-01","FRED_API_OBSERVATION_RANGE")):
+            with self.subTest(series=series,invalid=invalid):
+                b=self.api_body()
+                b["observations"][0]["date"]=invalid
+                b["observations"][1]["date"]="2026-10-01" if series in m.MONTHLY|m.QUARTERLY else "2026-11-27"
+                with self.assertRaisesRegex(m.ContractError,reason):
+                    m.fred_api_rows(json.dumps(b).encode(),series,TODAY,m.observation_start(series,TODAY))
+
+    def test_failed_range_diagnostics_are_date_only(self):
+        b=self.api_body()
+        b["observations"][0]["date"]="2020-01-01"
+        details={}
+        with self.assertRaisesRegex(m.ContractError,"FRED_API_OBSERVATION_RANGE"):
+            m.fred_api_rows(json.dumps(b).encode(),"DGS10",TODAY,date(2023,1,1),details)
+        self.assertEqual(details,{"received_first":"2020-01-01","received_last":"2026-11-27",
+                                  "before_start":1,"after_end":0})
 
     def test_fred_api_transport_circuit(self):
         import requests

@@ -522,3 +522,25 @@ schedule, no persistent market data, no modifications to P1-P4.
 Ten new offline tests (177 expected). Source qualification pending.
 Create key: https://fred.stlouisfed.org/docs/api/api_key.html
 API: https://fred.stlouisfed.org/docs/api/fred/series_observations.html
+
+
+### P5A native-period date repair (2026-11-30)
+
+Run 46383742616: 177/177 offline tests, all 18 keyed FRED requests
+attempted without circuit opening; 9 series passed, 9 monthly/quarterly
+series failed FRED_API_OBSERVATION_RANGE; four core RSS feeds passed.
+Core 13/22; extended not run. The failure pattern is consistent with
+native period labels preceding a mid-period lookback start. The old
+report did not include the offending timestamps, so exact returned
+boundaries were not proven.
+Fix: calculate per-series request start from the native observation
+frequency: floor monthly and quarterly start to first day of native
+period; keep daily/weekly start unchanged. Preserve strict requested
+range, native labels, original values, dates, freshness, ordering,
+duplicate and vintage checks. Include safe requested/received date
+bounds and out-of-range counts even on range failure. No resampling,
+no period-specific allowlist. Regression fixtures cover all nine
+series, different dates, bad native labels and true out-of-range data.
+Four new tests; 181 expected. No new credentials or dependencies.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46383742616/job/141728820398
+FRED date convention: https://fred.stlouisfed.org/help/data/understanding-the-data/date-format/
