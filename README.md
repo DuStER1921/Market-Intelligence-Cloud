@@ -890,3 +890,25 @@ fixed synthetic inputs, no market-provider requests. Production storage and
 cron are deliberately not exposed; source-by-source retention rights and
 owner approval remain required. P6 scope remains the original eight datasets.
 No claim of historical PIT. P7B live storage qualification pending.
+
+
+## P7B synthetic private storage acceptance (2026-11-30)
+
+Run 46413013785, job 141828490119: 285/285 offline PASS, actual private Drive
+synthetic storage PASS. Two sealed vintages, 52 rows, 26 distinct periods,
+one revision, 25 unchanged values, zero replay writes and provider fetches.
+Accepted first-observed hash:
+e545aa8487188562a72a5a868ffeab221143ff102133f24a37d3ff48e56d1ca8
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46413013785/job/141828490119
+
+## P7C original macro durable restart candidate
+
+Fresh runner with no provider secrets, GET-only Drive transport after OAuth,
+strict three-object inventory, verify ownership/permissions, digest and
+canonical content. Independent checks of expected synthetic values and dates,
+fixed accepted P7B first-observed hash. Reconstruct and replay both captures
+with forbidden fetch/write callbacks, require before/after identical manifest.
+The manifest is first measured in P7C (not a previously accepted P7B hash).
+Eight offline tests (293 expected). No data creation, no production collection,
+no schedule; P7C tests fresh-job replay, not physical crash or continuous soak.
+P6 baseline and scope remain unchanged. Live acceptance pending.
