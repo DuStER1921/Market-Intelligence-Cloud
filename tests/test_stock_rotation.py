@@ -15,7 +15,7 @@ def intra(now=NOW):
 
 def daily_fixture(now):
     last=s.available_sessions(CAL,"daily",now)[-1]
-    sessions=list(CAL.sessions_window(last,-121))
+    sessions=list(CAL.sessions_in_range(CAL.session_offset(last,-121),last))
     rng=np.random.default_rng(17)
     market=100*np.cumprod(1+rng.normal(.001,.01,len(sessions)))
     output={}
@@ -50,9 +50,12 @@ class StockRotationTests(unittest.TestCase):
             r.intraday(rows,NOW,CAL)
     def test_daily_exact_xnys_window(self):
         now=pd.Timestamp("2026-11-28T12:00:00Z")
-        q=r.daily(daily_fixture(now),now,CAL)
+        rows=daily_fixture(now)
+        self.assertEqual(len(rows),122)
+        q=r.daily(rows,now,CAL)
         self.assertEqual((len(q["rows"]),q["asof_session"]),(11,"2026-11-27"))
         self.assertFalse(q["historical_pit"])
+        self.assertEqual(q["training_last_session"],"2026-11-25")
     def test_daily_missing_session(self):
         now=pd.Timestamp("2026-11-28T12:00:00Z")
         rows=daily_fixture(now);rows.pop(next(iter(rows)))

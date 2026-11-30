@@ -43,7 +43,7 @@ def intraday(rows,now,cal):
 def daily(rows_by_session,now,cal):
     now=s.utc(now)
     last=s.available_sessions(cal,"daily",now)[-1]
-    sessions=list(cal.sessions_window(last,-(m.BETA_WINDOW+1)))
+    sessions=list(cal.sessions_in_range(cal.session_offset(last,-(m.BETA_WINDOW+1)),last))
     require(len(sessions)==m.BETA_WINDOW+2,"ROTATION_DAILY_WINDOW")
     names=[s.session_name(day) for day in sessions]
     require(set(rows_by_session)==set(names),"ROTATION_DAILY_COVERAGE")
