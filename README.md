@@ -991,3 +991,19 @@ dates. Do not provide expected_manifest for a growing capture set.
 No cron yet; daily scheduling requires separate approval and design review.
 Do not activate unapproved providers. No claim of real write acceptance or
 complete seven-day coverage until actual evidence exists.
+
+
+## P8 first real capture acceptance (2026-11-30)
+
+Owner-dispatched run 46418288368: 312/312 tests PASS (8.766 s), collection
+job 141846542158 PASS, outcome created, 5555 observations, 1/7 UTC days,
+zero missed days. Independent fresh-job audit 141846976278 PASS: 2 objects,
+39966 bytes, 5555 unique periods (Treasury 5236, BEA 181, BLS 133, Fed 5),
+zero audit writes/provider fetches. Manifest SHA256:
+903eb1d81c99c951e0f0da5fa94362f028754c728e66136b27bc1ef15ba7018e
+First-observed SHA256:
+92b42d417db881b00b853a842a2f4b6fe4cffca0a355792768ef5180730b8195
+Campaign ACTIVE, start 2026-11-30, end exclusive 2026-12-07 UTC.
+Pilot acceptance remains PENDING until all seven dates and expiry.
+No schedule enabled, no historical PIT claim, other provider rights unchanged.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46418288368
