@@ -107,9 +107,10 @@ class BEATests(unittest.TestCase):
                          ("real_disposable_income", "total, billions of chained", "chained dollars", "37"))
         self.assertNotIn("A229RX", b.TABLES["T20600"][1])
         obj=fixture("T20600")
-        row=next(r for r in obj["BEAAPI"]["Results"]["Data"] if r["SeriesCode"]=="A067RX")
-        row["LineDescription"]="Total, Billions of chained (2017) dollars"
-        row["METRIC_NAME"]="Chained Dollars"
+        for row in obj["BEAAPI"]["Results"]["Data"]:
+            if row["SeriesCode"]=="A067RX":
+                row["LineDescription"]="Total, Billions of chained (2017) dollars"
+                row["METRIC_NAME"]="Chained Dollars"
         self.assertEqual(parse(obj,"T20600")["A067RX"]["line"],"37")
 
     def test_actual_price_index_metadata(self):
@@ -131,3 +132,10 @@ class BEATests(unittest.TestCase):
         obj["BEAAPI"]["Results"]["Data"][0]["CL_UNIT"]="Percent change"
         with self.assertRaisesRegex(b.ContractError,"UNIT"):
             parse(obj,"T10106")
+
+    def test_inconsistent_metadata_across_observations_rejected(self):
+        obj=fixture("T20600")
+        row=next(r for r in obj["BEAAPI"]["Results"]["Data"] if r["SeriesCode"]=="A067RX")
+        row["METRIC_NAME"]="Chained Dollars"
+        with self.assertRaisesRegex(b.ContractError,"BEA_METADATA_CHANGE"):
+            parse(obj,"T20600")
