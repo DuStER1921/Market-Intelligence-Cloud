@@ -1196,3 +1196,17 @@ share and signed aggressor turnover, trade count. Undefined ratios are null.
 Not net capital flows or predictions. Ten tests (373 expected); synthetic
 8100 rows only. No real provider calls, storage, or public market values.
 Binance retention/production rights remain unresolved.
+
+
+## Stock rotation adapters offline candidate
+
+Reuse P3 XNYS grid/normalizer and existing daily rotation calculation.
+Intraday: 11 sector ETFs versus SPY, session open-to-latest eligible closed
+bar return, relative strength, VWAP*volume turnover, session VWAP, trade
+count, turnover share and breadth. Honor holidays, early closes, delayed
+cutoff and previous completed session; no pretend fresh session on weekends.
+Daily: exact 122 completed XNYS sessions, raw turnover, adjusted closes from
+one coherent retrieval vintage, 120 prior-session beta and residuals,
+1/5/20-session relative returns and turnover baseline. Reject mixed
+adjusted capture vintages. No new Alpaca calls, real storage, public values
+or predictive claims. Eight tests added (381 expected if scanner passes).
