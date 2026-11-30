@@ -1066,3 +1066,25 @@ https://docs.alpaca.markets/us/docs/about-market-data-api and
 https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf.
 Both remain blocked for new production storage until account/provider
 conditions establish scope. No bypass, paid fallback or public data export.
+
+
+## Official news metadata LIVE acceptance (2026-11-30)
+
+Run 46421916567, job 141858959776: 328/328 offline PASS, 4/4 first-party
+feeds PASS; FED monetary 15, FED speeches 15, BEA 48, ECB 5 eligible,
+83 total timestamped metadata records, 12 excluded, zero article fetches.
+Five ECB press links had redundant leading path slashes, normalized only
+on the exact HTTPS host and approved path. Unsafe/other paths stay excluded.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46421916567/job/141858959776
+
+## Official news private journal candidate
+
+Separate synthetic and real folders, immutable registry, reuse P5 daily
+15-minute poll journal and version hashes. Every partition read/write
+also checks the narrow first-party metadata contract, including canonical
+links and publication-date semantics. Synthetic three polls, one gap,
+five versions and no replay fetches/writes. Eight added tests (336 expected).
+Push runs synthetic Drive acceptance only. Manual collect requires explicit
+APPROVE_OFFICIAL_NEWS_PRIVATE_V1, never downloads article content or calls
+FRED, and never schedules news. Real collection and independent restart
+not yet qualified. No changes to macro pilot or prior P5 datasets.
