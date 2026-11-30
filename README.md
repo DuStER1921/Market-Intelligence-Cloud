@@ -1210,3 +1210,17 @@ one coherent retrieval vintage, 120 prior-session beta and residuals,
 1/5/20-session relative returns and turnover baseline. Reject mixed
 adjusted capture vintages. No new Alpaca calls, real storage, public values
 or predictive claims. Eight tests added (381 expected if scanner passes).
+
+
+## Private cross-market context report candidate
+
+Use only already-approved actual P8 macro and first-party news journals.
+GET-only reader, manifest checks, latest complete as-of capture, news
+version first-seen across up to eight UTC days (not historical publication
+proof). Mark macro capture older than 36h and news poll older than 30m
+stale. Block crypto, stocks and DEX panels explicitly; no arbitrary risk
+score. Separate private derived folder market_context_private_v1 with
+immutable registry and replaceable latest.json, digest and readback,
+monotonic report timestamp, no raw-data writes or market API credentials.
+Public logs counts/hash only. Push and manual report generation, not a
+new recurring schedule. Eight tests (389 expected). Real report pending.
