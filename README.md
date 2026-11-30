@@ -1131,3 +1131,27 @@ no historical release-time claims, no composite risk score or trade signals.
 Raw numerical values remain in memory; public job prints only counts,
 availability names and manifest. Nine tests (352 expected), live read-only
 calculation on push. No scheduler or collector changes.
+
+
+## First real official news capture and macro features acceptance (2026-11-30)
+
+Owner-dispatched run 46433242335: storage job 141898295966, 353/353 tests PASS,
+83 versions created across four sources, one poll, capture slot 1796046300.
+Independent audit job 141898752535 PASS, 83 unique source URLs, 2 objects,
+8197 bytes, no audit writes/provider fetches/article fetches. Source counts:
+FED monetary 15, FED speeches 15, BEA 48, ECB 5. Manifest:
+8129c6278571d89b0538a8924ba54b2844d1b34a31ef536d0ac8617124e4ae43
+First observed hash:
+c35291eccbbad9ba788074d991c04ee4e0c52eb3a0e8359c16802c9b7fc157bb
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46433242335
+One real poll only, no cross-day coverage or news cron yet.
+
+Macro features run 46430061664 job 141887124726 PASS, 353/353 tests;
+27 features, 20 available, seven unavailable (CPI/core CPI YoY exact prior
+periods, five Fed prior-Wednesday changes). No provider fetches or writes.
+P8 input manifest unchanged: 903eb1d81c99c951e0f0da5fa94362f028754c728e66136b27bc1ef15ba7018e.
+Prior 351/352 failure was a GDP fixture selecting the first sorted quarter
+rather than the intended current quarter; fixed only in test helper with
+explicit period identity and additional contraction test, commit
+62903b1072c4188f87fbab1ec28c3d98b9cce0bc.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46430061664/job/141887124726
