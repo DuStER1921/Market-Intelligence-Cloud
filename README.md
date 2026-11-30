@@ -753,3 +753,24 @@ Sources: https://home.treasury.gov/treasury-daily-interest-rate-xml-feed
 https://home.treasury.gov/developer-notice-xml-changes
 https://apps.bea.gov/api/
 https://www.federalreserve.gov/data/ddp-retirement-frequently-asked-questions.htm
+
+
+## P7A Treasury acceptance (2026-11-30)
+
+Run 46401483566: 234/234 tests, live Treasury PASS, eight series and three
+derived spreads, 476 observations each, zero explicit missing, zero nominal-only
+or real-only dates, 2025-01-02 through 2026-11-27. No storage or schedule.
+Not proof of all trading calendar dates or historical PIT.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46401483566/job/141788799957
+
+## P7A BEA NIPA candidate (2026-11-30)
+
+Manual official API probe: three bounded table requests (T10106 quarterly,
+T20804 and T20600 monthly), six target series, native period, metadata, units,
+exact decimals, duplicate and freshness checks. Series/metadata mappings remain
+candidate until verified against live responses. No values or credentials logged.
+BEA_API_KEY is a free registered key stored only in GitHub Actions secrets.
+Missing/malformed key blocks without any request. No fallback or retries.
+12 new offline tests (246 expected); live qualification pending. No storage,
+cron, dependencies or changes to accepted providers. Latest observed revisions,
+not historical PIT. Official API: https://apps.bea.gov/API/docs/

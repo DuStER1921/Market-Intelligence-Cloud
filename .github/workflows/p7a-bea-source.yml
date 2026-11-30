@@ -1,0 +1,31 @@
+name: P7A BEA SOURCE QUALIFICATION
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/bea_source_probe.py
+      - tests/test_bea_source_probe.py
+      - .github/workflows/p7a-bea-source.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Offline tests
+        run: python -m unittest discover -s tests -v
+      - name: BEA original source qualification
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
+        run: python -m scripts.bea_source_probe
