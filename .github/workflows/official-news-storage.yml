@@ -5,6 +5,8 @@ on:
     paths:
       - scripts/official_news_storage.py
       - tests/test_official_news_storage.py
+      - scripts/official_news_replay.py
+      - tests/test_official_news_replay.py
       - .github/workflows/official-news-storage.yml
   workflow_dispatch:
     inputs:
@@ -26,6 +28,8 @@ jobs:
   storage:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      capture_slot: ${{ steps.capture.outputs.capture_slot }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,7 +48,8 @@ jobs:
           DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
           DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
         run: python -m scripts.official_news_storage synthetic
-      - name: Owner-approved first-party metadata collection
+      - id: capture
+        name: Owner-approved first-party metadata collection
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'collect'
         env:
           DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
@@ -52,3 +57,31 @@ jobs:
           DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
           MIC_NEWS_APPROVAL: ${{ inputs.approval }}
         run: python -m scripts.official_news_storage collect
+
+  audit:
+    needs: storage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Independent private news replay
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+          MODE: ${{ inputs.mode }}
+          CAPTURE_SLOT: ${{ needs.storage.outputs.capture_slot }}
+        shell: bash
+        run: |
+          if [[ "$MODE" == collect ]]; then
+            python -m scripts.official_news_replay real --slot "$CAPTURE_SLOT"
+          else
+            python -m scripts.official_news_replay synthetic
+          fi

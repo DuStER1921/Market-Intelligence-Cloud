@@ -1088,3 +1088,22 @@ Push runs synthetic Drive acceptance only. Manual collect requires explicit
 APPROVE_OFFICIAL_NEWS_PRIVATE_V1, never downloads article content or calls
 FRED, and never schedules news. Real collection and independent restart
 not yet qualified. No changes to macro pilot or prior P5 datasets.
+
+
+## Official news private synthetic storage acceptance (2026-11-30)
+
+Run 46422288447 job 141860248288: 336/336 offline PASS, actual private
+Drive synthetic storage PASS, 3 polls, 12 source polls, 5 versions, one
+gap; zero replay fetches/writes, no real news storage.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46422288447/job/141860248288
+
+## Official news independent replay candidate
+
+Fresh read-only Drive job after successful storage. Synthetic fixture exact
+counts, slots, scope and version counts; real mode receives exact capture slot
+from writer job, independent selected-day verification and same-slot replay.
+Recompute first observed version times, source URL counts, gaps between first
+and last poll, two-object manifest before/after. No provider fetches or
+writes; no claim of cross-day completeness. Seven tests (343 expected).
+Push only synthetic; real collect still requires explicit owner approval.
+No news cron. Existing macro campaign unchanged.

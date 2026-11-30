@@ -150,6 +150,11 @@ def main():
                     now=datetime.now(timezone.utc)
                     report.update(collect(store,folder,now,lambda:capture(market)))
                 report["market_data_written"]=report["outcome"]!="unchanged"
+                report["capture_slot"]=p.slot_at(now)
+                report["capture_day"]=p.slot_day(p.slot_at(now)).isoformat()
+                if os.environ.get("GITHUB_OUTPUT"):
+                    with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as output:
+                        output.write("capture_slot="+str(report["capture_slot"])+"\n")
     except Exception as exc:
         report.update(status="FAIL",error_type=type(exc).__name__)
         if isinstance(exc,StorageError) and re.fullmatch(r"[A-Z0-9_]{1,100}",str(exc)):
