@@ -210,14 +210,16 @@ def fred_api_rows(raw,series,asof,start,diagnostics=None):
              vintage_date=stamp,provider="FRED_API_V1")
     return q
 
-def fred_api_probe(session,asof,key):
+def fred_api_probe(session,asof,key,series_ids=None,capture=None):
+    series_ids=tuple(SERIES) if series_ids is None else tuple(series_ids)
+    require(bool(series_ids) and len(set(series_ids))==len(series_ids) and set(series_ids)<=set(SERIES),"UNKNOWN_SERIES")
     health={"method":"FRED_API_V1","requests_attempted":0,
-            "planned_requests":len(SERIES),"circuit_open":False}
+            "planned_requests":len(series_ids),"circuit_open":False}
     if not isinstance(key,str) or re.fullmatch(r"[a-z0-9]{32}",key) is None:
         reason="FRED_API_KEY_REQUIRED" if not key else "FRED_API_KEY_FORMAT"
-        return {s:{"status":"BLOCKED","reason":reason} for s in SERIES},health
+        return {s:{"status":"BLOCKED","reason":reason} for s in series_ids},health
     results={};failures=0
-    for series in SERIES:
+    for series in series_ids:
         if health["circuit_open"]:
             results[series]={"status":"BLOCKED","reason":"FRED_API_CIRCUIT_OPEN"}
             continue
@@ -231,6 +233,13 @@ def fred_api_probe(session,asof,key):
                 "realtime_start":asof.isoformat(),"realtime_end":asof.isoformat(),
                 "units":"lin","output_type":1,"sort_order":"asc","limit":FRED_LIMIT,"offset":0})
             results[series]=fred_api_rows(raw,series,asof,start,details)
+            if capture is not None:
+                body=json.loads(raw)
+                fields=("realtime_start","realtime_end","units","output_type","sort_order","order_by","offset","count")
+                capture[series]={"observed_at":now_utc().isoformat(),
+                    "response":{**{k:body[k] for k in fields},
+                        "observations":[{k:row[k] for k in ("date","value","realtime_start","realtime_end")}
+                                        for row in body["observations"]]}}
             failures=0
         except Exception as exc:
             results[series]=guarded(lambda: (_ for _ in ()).throw(exc))
