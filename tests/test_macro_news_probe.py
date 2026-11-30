@@ -84,6 +84,48 @@ class MacroNewsTests(unittest.TestCase):
         with self.assertRaisesRegex(m.ContractError,"GDELT_SEEN_WINDOW"):
             m.gdelt_rows(raw,NOW)
 
+    def test_fred_batch_column_order_and_independent_validation(self):
+        raw=b"observation_date,DGS10,DGS2\n2026-10-01,4,3\n2026-10-02,4,3\n2026-11-27,,3.2\n"
+        q=m.fred_batch(raw,("DGS2","DGS10"),TODAY)
+        self.assertEqual(q["DGS2"]["status"],"PASS")
+        self.assertEqual(q["DGS10"]["reason"],"FRED_STALE_SERIES")
+
+    def test_fred_batch_rejects_missing_or_duplicate_column(self):
+        for raw in (b"DATE,DGS2\n2026-11-27,3\n",b"DATE,DGS2,DGS2\n2026-11-27,3,3\n"):
+            with self.assertRaisesRegex(m.ContractError,"FRED_BATCH_HEADER"):
+                m.fred_batch(raw,("DGS2","DGS10"),TODAY)
+
+    def test_fred_groups_cover_all_series_without_overlap(self):
+        flat=[s for group in m.FRED_GROUPS for s in group]
+        self.assertEqual(len(flat),len(set(flat)))
+        self.assertEqual(set(flat),set(m.SERIES))
+
+    def test_fred_timeout_circuit_preserves_unqualified_series(self):
+        import requests
+        from unittest.mock import patch
+        with patch.object(m,"fetch",side_effect=requests.ReadTimeout) as get:
+            q,h=m.fred_probe(Mock(),TODAY)
+        self.assertEqual(get.call_count,2)
+        self.assertEqual(set(q),set(m.SERIES))
+        self.assertTrue(h["circuit_open"])
+        self.assertEqual(q["GDPC1"]["status"],"BLOCKED")
+        self.assertFalse(any(v["status"]=="PASS" for v in q.values()))
+
+    def test_bea_relative_link_and_explicit_permalink(self):
+        raw=b'<rss><channel><item><title>Release</title><link>/news/test</link></item><item><title>Other</title><guid isPermaLink="true">https://www.bea.gov/news/other</guid></item></channel></rss>'
+        rows,q=m.rss_rows(raw,"BEA",NOW)
+        self.assertEqual(rows[0]["url"],"https://apps.bea.gov/news/test")
+        self.assertEqual(rows[1]["url"],"https://www.bea.gov/news/other")
+        self.assertEqual(q["entries"],2)
+
+    def test_bea_invalid_guid_and_network_relative_link_rejected(self):
+        for fields in ({"link":"//example.org/a"},{"link":"\\example.org/a"},{"permalink_guid":None}):
+            with self.assertRaises(m.ContractError):
+                m.rss_url(fields,"BEA")
+        raw=b'<rss><channel><item><title>Release</title><guid isPermaLink="false">https://www.bea.gov/news/test</guid></item></channel></rss>'
+        with self.assertRaisesRegex(m.ContractError,"NEWS_LINK_MISSING"):
+            m.rss_rows(raw,"BEA",NOW)
+
     def test_guarded_does_not_expose_payload(self):
         result=m.guarded(lambda: (_ for _ in ()).throw(ValueError("secret provider payload")))
         self.assertEqual(result,{"status":"FAIL","error_type":"ValueError"})

@@ -468,3 +468,22 @@ https://www.bls.gov/help/hlp_rss.htm
 https://www.bea.gov/index.php/resources/for-developers
 https://www.ecb.europa.eu/home/html/rss.en.html
 https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/
+
+
+### P5A source qualification repair — 2026-11-30
+
+Run 46350275104: 161/161 offline tests passed. 18 FRED ReadTimeout,
+GDELT ReadTimeout, BLS HTTP 403, BEA NEWS_URL. Fed monetary/speeches and
+ECB passed (15 entries each). No storage. Root cause of remote timeouts
+unconfirmed. Group FRED requests by frequency (five instead of 18);
+validate each returned series independently, preserve blanks and dates,
+never interpolate or resample. Stop after two consecutive transport
+failures or explicit access refusal. GDELT read timeout 60s; same query,
+same cap, no retry storm. BEA relative RSS links resolve against feed URL
+and explicit permalink GUID only when link absent; actual failed item
+not available, repair remains unverified. BLS refusal remains BLOCKED,
+not PASS; no alternate host, spoofing or access bypass. Overall PASS
+still requires all 24 source/series checks; six new tests (167 expected).
+If FRED remains unavailable, qualify the documented keyed FRED/ALFRED
+API separately; never expose key. No production schedule.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46350275104/job/141621972369

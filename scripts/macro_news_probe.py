@@ -6,7 +6,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 from xml.etree import ElementTree
 import requests
 
@@ -21,6 +21,14 @@ SERIES={
     "CPIAUCSL":75,"CPILFESL":75,"PCEPI":90,"PCEPILFE":90,
     "PAYEMS":75,"UNRATE":75,"ICSA":21,"INDPRO":75,"RSAFS":90,"GDPC1":180,
 }
+# Group only like frequencies; no resampling, aggregation or forward filling.
+FRED_GROUPS=(
+    ("VIXCLS","DGS2","DGS10","DFF"),
+    ("DTWEXBGS","BAMLH0A0HYM2","DCOILWTICO","DCOILBRENTEU"),
+    ("CPIAUCSL","CPILFESL","PCEPI","PCEPILFE","PAYEMS","UNRATE","INDPRO","RSAFS"),
+    ("ICSA",),
+    ("GDPC1",),
+)
 FEEDS={
     "FED_MONETARY":"https://www.federalreserve.gov/feeds/press_monetary.xml",
     "FED_SPEECHES":"https://www.federalreserve.gov/feeds/speeches.xml",
@@ -48,7 +56,7 @@ def aware(value):
 def fetch(session,url,params=None):
     # Fixed endpoints only; do not dereference article URLs or follow redirects.
     require(url in {FRED,GDELT,*FEEDS.values()},"UNAPPROVED_ENDPOINT")
-    with session.get(url,params=params,timeout=(5,20),stream=True,
+    with session.get(url,params=params,timeout=(5,60 if url==GDELT else 35 if url==FRED else 20),stream=True,
                      allow_redirects=False,headers={"User-Agent":"MarketIntelligenceCloud-Research/1.0"}) as response:
         if response.status_code!=200:
             raise requests.HTTPError("provider HTTP failure",response=response)
@@ -91,11 +99,69 @@ def fred_rows(raw,series,today):
                  "first_observation":rows[0][0],"last_observation":rows[-1][0],
                  "age_calendar_days":age,"vintage":"LATEST_NOT_POINT_IN_TIME"}
 
+def fred_batch(raw,series,today):
+    require(len(series)>0 and len(set(series))==len(series) and set(series)<=set(SERIES),"UNKNOWN_SERIES")
+    reader=csv.reader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
+    header=next(reader,[])
+    require(len(header)==len(series)+1 and header[0] in ("observation_date","DATE")
+            and set(header[1:])==set(series),"FRED_BATCH_HEADER")
+    columns={s:header.index(s) for s in series}
+    buffers={s:io.StringIO(newline="") for s in series}
+    writers={s:csv.writer(buf,lineterminator="\n") for s,buf in buffers.items()}
+    for s,w in writers.items():
+        w.writerow(("observation_date",s))
+    for row in reader:
+        require(len(row)==len(header),"FRED_BATCH_ROW_SCHEMA")
+        for s,w in writers.items():
+            w.writerow((row[0],row[columns[s]]))
+    # Validate independently: a stale series cannot mark a healthy series as failed.
+    return {s:guarded(lambda s=s:fred_rows(buffers[s].getvalue().encode(),s,today)[1]) for s in series}
+
+def fred_probe(session,today):
+    results={};attempts=0;consecutive_transport_failures=0;stop=False
+    start=(today-timedelta(days=1100)).isoformat()
+    for series in FRED_GROUPS:
+        if stop:
+            results.update({s:{"status":"BLOCKED","reason":"FRED_CIRCUIT_OPEN"} for s in series})
+            continue
+        attempts+=1
+        try:
+            raw=fetch(session,FRED,{"id":",".join(series),
+                "cosd":",".join([start]*len(series)),"coed":",".join([today.isoformat()]*len(series))})
+            results.update(fred_batch(raw,series,today))
+            consecutive_transport_failures=0
+        except Exception as exc:
+            failure=guarded(lambda: (_ for _ in ()).throw(exc))
+            results.update({s:dict(failure) for s in series})
+            if isinstance(exc,(requests.Timeout,requests.ConnectionError)):
+                consecutive_transport_failures+=1
+            else:
+                consecutive_transport_failures=0
+            stop=consecutive_transport_failures>=2 or (
+                isinstance(exc,requests.HTTPError) and exc.response is not None
+                and exc.response.status_code in (401,403,429))
+    return results,{"requests_attempted":attempts,"planned_requests":len(FRED_GROUPS),
+                    "circuit_open":stop,"method":"FREQUENCY_GROUPED_CSV"}
+
 def source_url(value):
     require(isinstance(value,str) and 1<=len(value)<=4096 and not any(c.isspace() for c in value),"NEWS_URL")
     url=urlsplit(value)
     require(url.scheme in ("http","https") and bool(url.hostname) and not url.username and not url.password,"NEWS_URL")
     return value
+
+def rss_url(fields,source):
+    value=fields.get("link")
+    if not value:
+        value=fields.get("permalink_guid")
+    require(isinstance(value,str) and bool(value),"NEWS_LINK_MISSING")
+    # Only BEA's relative links are resolved, using its declared feed URL.
+    # Do not treat a non-permalink GUID as a URL.
+    if source=="BEA" and not urlsplit(value).scheme:
+        require(not value.startswith("//") and "\\" not in value and not any(c.isspace() for c in value),
+                "NEWS_RELATIVE_URL")
+        value=urljoin(FEEDS[source],value)
+        require(urlsplit(value).hostname=="apps.bea.gov","NEWS_RELATIVE_URL")
+    return source_url(value)
 
 def title_text(value):
     require(isinstance(value,str),"NEWS_TITLE")
@@ -144,9 +210,11 @@ def rss_rows(raw,source,observed):
                 link=e.attrib.get("href") or "".join(e.itertext()).strip()
                 if link and e.attrib.get("rel","alternate")=="alternate":
                     fields.setdefault("link",link)
+            elif key=="guid" and e.attrib.get("isPermaLink","").lower()=="true":
+                fields.setdefault("permalink_guid","".join(e.itertext()).strip())
             elif key in ("title","pubDate","published","date"):
                 fields.setdefault(key,"".join(e.itertext()).strip())
-        link=source_url(fields.get("link"))
+        link=rss_url(fields,source)
         title=title_text(fields.get("title"))
         # Atom updated is not publication; do not silently substitute it.
         stamp,precision=source_time(fields.get("pubDate") or fields.get("published") or fields.get("date"),observed)
@@ -199,19 +267,16 @@ def probe():
             "alfred":"PENDING_API_KEY_AND_VINTAGE_QUALIFICATION","consensus":"NOT_AVAILABLE",
             "production_schedule":"NOT_ENABLED","market_data_written":False}
     with requests.Session() as session:
-        for series in SERIES:
-            def check():
-                today=now_utc().date()
-                raw=fetch(session,FRED,{"id":series,"cosd":(today-timedelta(days=1100)).isoformat(),"coed":today.isoformat()})
-                _,quality=fred_rows(raw,series,today)
-                return quality
-            report["macro"][series]=guarded(check)
+        report["macro"],report["fred_request_health"]=fred_probe(session,now_utc().date())
         for source,url in FEEDS.items():
             def check():
                 raw=fetch(session,url)
                 _,quality=rss_rows(raw,source,now_utc())
                 return quality
-            report["official_news"][source]=guarded(check)
+            result=guarded(check)
+            if result.get("http_status") in (401,403,429):
+                result.update(status="BLOCKED",reason="PROVIDER_ACCESS_REFUSED")
+            report["official_news"][source]=result
         def check_gdelt():
             raw=fetch(session,GDELT,{"query":QUERY,"mode":"artlist","format":"json",
                        "timespan":"24h","maxrecords":GDELT_LIMIT,"sort":"datedesc"})
