@@ -16,8 +16,10 @@ def add(obj,provider,code,period,value):
     obj["rows"].append({**row,"period_date":period,"value":value})
     obj["rows"].sort(key=s.row_key)
 
-def set_value(obj,provider,code,value):
-    next(r for r in obj["rows"] if r["provider"]==provider and r["series"]==code)["value"]=value
+def set_value(obj,provider,code,period,value):
+    matches=[r for r in obj["rows"] if (r["provider"],r["series"],r["period_date"])==(provider,code,period)]
+    assert len(matches)==1, "Fixture must identify exactly one observation"
+    matches[0]["value"]=value
 
 class MacroFeaturesTests(unittest.TestCase):
     def test_yoy_exact_period(self):
@@ -33,9 +35,17 @@ class MacroFeaturesTests(unittest.TestCase):
     def test_annualized_real_growth(self):
         obj=snapshot()
         add(obj,"BEA","A191RX","2019-10-01","100")
-        set_value(obj,"BEA","A191RX","101")
+        set_value(obj,"BEA","A191RX","2020-01-01","101")
         q=f.features([obj],NOW)["features"]["real_gdp_qoq_annualized_pct"]
         self.assertEqual(Decimal(q["value"]),Decimal("4.060401"))
+        self.assertEqual([r["period_date"] for r in q["inputs"]],["2020-01-01","2019-10-01"])
+    def test_annualized_real_contraction(self):
+        obj=snapshot()
+        add(obj,"BEA","A191RX","2019-10-01","100")
+        set_value(obj,"BEA","A191RX","2020-01-01","99")
+        q=f.features([obj],NOW)["features"]["real_gdp_qoq_annualized_pct"]
+        self.assertEqual(Decimal(q["value"]),Decimal("-3.940399"))
+        self.assertEqual([r["period_date"] for r in q["inputs"]],["2020-01-01","2019-10-01"])
     def test_payrolls_and_unemployment_different_units(self):
         obj=snapshot()
         add(obj,"BLS","CES0000000001","2019-12-01","90")
@@ -45,7 +55,7 @@ class MacroFeaturesTests(unittest.TestCase):
         self.assertEqual(Decimal(q["unemployment_mom_pp"]["value"]),Decimal(".2"))
     def test_no_future_revision_leak(self):
         old=snapshot();new=snapshot(START+timedelta(days=1))
-        set_value(new,"BLS","LNS14000000","101")
+        set_value(new,"BLS","LNS14000000","2020-01-01","101")
         q=f.features([old,new],NOW)
         self.assertEqual(Decimal(q["features"]["unemployment_pct"]["value"]),100)
         q=f.features([old,new],NOW+timedelta(days=1))
