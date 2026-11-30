@@ -1,7 +1,7 @@
 """Qualify first-party official RSS metadata only; no storage or article fetches."""
 import json
 from datetime import date, datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 import requests
 
 from scripts import macro_news_probe as m
@@ -22,6 +22,20 @@ PATHS = {
     "ECB": {"www.ecb.europa.eu": ("/press/pr/date/",)},
 }
 FIELDS = {"source","url","title","published","published_precision","observed_at"}
+
+def canonical_link(source,value):
+    # Only remove redundant leading slashes in the path of the exact ECB HTTPS
+    # origin. Never decode percent escapes, resolve dot segments or change origin.
+    u=urlsplit(m.source_url(value))
+    if (source=="ECB" and u.scheme=="https" and
+            u.hostname=="www.ecb.europa.eu" and u.port in (None,443) and
+            u.path.startswith("//") and
+            u.path.lstrip("/").startswith("press/pr/date/")):
+        path="/"+u.path.lstrip("/")
+        if (not any(x in path for x in ("%", "\\", "//")) and
+                not any(x in (".","..") for x in path.split("/"))):
+            return urlunsplit(u._replace(path=path))
+    return value
 
 def allowed_link(source, value):
     url = urlsplit(m.source_url(value))
@@ -62,18 +76,28 @@ def diagnostic(source,rows):
 def select(raw,source,observed):
     m.require(source in RIGHTS,"NEWS_RIGHTS_SCOPE")
     rows,quality=m.rss_rows(raw,source,observed)
-    eligible=[]
+    eligible=[]; normalized=0; seen=set(); canonical_duplicates=0
     for row in rows:
         m.require(set(row)==FIELDS and row["source"]==source,"NEWS_METADATA_FIELDS")
-        if not allowed_link(source,row["url"]):
+        original=row["url"]
+        link=canonical_link(source,original)
+        if not allowed_link(source,link):
             continue
+        normalized+=int(link!=original)
+        row={**row,"url":link}
+        identity=(link,row["published"],row["published_precision"])
+        if identity in seen:
+            canonical_duplicates+=1
+            continue
+        seen.add(identity)
         if row["published_precision"]=="DATE_ONLY":
             m.require(date.fromisoformat(row["published"])<=observed.date(),"NEWS_FUTURE_DATE")
         eligible.append(row)
     return eligible,{"status":"PASS" if eligible else "FAIL",
                      **({} if eligible else {"reason":"NEWS_NO_ELIGIBLE_FIRST_PARTY_METADATA",
                                              "link_classes":diagnostic(source,rows)}),"feed_entries":quality["entries"],
-                     "eligible_entries":len(eligible),"excluded_entries":len(rows)-len(eligible),
+                     "eligible_entries":len(eligible),"excluded_entries":len(rows)-len(eligible)-canonical_duplicates,
+                     "normalized_links":normalized,"canonical_duplicates":canonical_duplicates,
                      "duplicate_entries":quality["duplicate_entries"],
                      "with_source_timestamp":sum(r["published_precision"]=="TIMESTAMP" for r in eligible),
                      "without_source_timestamp":sum(r["published_precision"]!="TIMESTAMP" for r in eligible),

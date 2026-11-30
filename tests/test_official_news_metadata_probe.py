@@ -76,3 +76,19 @@ class OfficialMetadataTests(unittest.TestCase):
         self.assertEqual(rows,[])
         self.assertEqual(q["link_classes"],{"ecb_speech":1,"non_https":1,"percent_encoded_path":1})
         self.assertNotIn("example",json.dumps(q))
+
+    def test_ecb_redundant_leading_slashes_only(self):
+        u=URLS["ECB"]
+        extra=u.replace(".eu/press",".eu//press")
+        rows,q=n.select(fixture(extra,u),"ECB",NOW)
+        self.assertEqual([r["url"] for r in rows],[u])
+        self.assertEqual((q["normalized_links"],q["canonical_duplicates"],q["excluded_entries"]),(1,1,0))
+    def test_ecb_normalization_never_expands_scope(self):
+        for u in ("https://www.ecb.europa.eu//press/pr/date/../x",
+                  "https://www.ecb.europa.eu//press/pr/date/%2e%2e/x",
+                  "https://www.ecb.europa.eu//press/pr/date/a//b",
+                  "https://www.ecb.europa.eu:444//press/pr/date/x",
+                  "https://www.ecb.europa.eu//press/key/date/x",
+                  "https://www.ecb.europa.eu.evil.test//press/pr/date/x"):
+            self.assertEqual(n.canonical_link("ECB",u),u)
+            self.assertFalse(n.allowed_link("ECB",u))
