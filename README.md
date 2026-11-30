@@ -827,3 +827,18 @@ https://www.federalreserve.gov/releases/h41/
 https://www.federalreserve.gov/releases/h41/current/
 https://www.federalreserve.gov/disclaimer.htm
 https://markets.newyorkfed.org/static/docs/markets-api.html
+
+
+## P7A Fed Board H.4.1 candidate (2026-11-30)
+
+Direct current release HTML, bounded single GET, no credentials, no archive
+pull, no DDP/FRED dependency. Five Wednesday-level concepts: consolidated
+assets, securities held outright, reserve balances, TGA and total reverse
+repos. Verify table 1 Wednesday column (not weekly averages), table 5
+Wednesday column (not eliminations or changes), release and observation
+alignment, three shared level checks and USD-million units. No numerical
+values printed or persisted. Total reverse repos are not domestic ON RRP.
+One current release, not historical coverage or historical PIT proof.
+12 offline tests added (263 expected). Narrow path-triggered CI runs the
+bounded live probe after offline regression; no cron, no secrets, no Drive
+writes. Live acceptance pending. Source: https://www.federalreserve.gov/releases/h41/current/
