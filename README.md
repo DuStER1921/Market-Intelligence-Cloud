@@ -1007,3 +1007,25 @@ Campaign ACTIVE, start 2026-11-30, end exclusive 2026-12-07 UTC.
 Pilot acceptance remains PENDING until all seven dates and expiry.
 No schedule enabled, no historical PIT claim, other provider rights unchanged.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46418288368
+
+
+## P8 approved bounded daily automation (2026-11-30)
+
+Same-day production replay accepted: run 46418288368, attempt 2,
+collection job 141851063003 (312/312 PASS, outcome unchanged, no market
+write) and independent audit job 141851353062 (zero writes/fetches,
+manifest unchanged at 903eb1d81c99c951e0f0da5fa94362f028754c728e66136b27bc1ef15ba7018e).
+Owner subsequently approved the bounded automated continuation.
+Separate workflow p8-bounded-macro-schedule.yml runs at 22:17 UTC on Dec 1–7.
+Fixed UTC year/date gate: only 2026-12-01 through 2026-12-06 may collect;
+2026-12-07 is independent final audit only. Other dates/years skip all
+credential-bearing jobs. Push triggers tests and read-only audit, never
+collection. Existing manual workflow remains available with same campaign
+start. No other sources authorized. Existing concurrency group retained.
+GitHub cron has no year field or automatic removal: the inert trigger may
+wake the no-secret planner on the same December dates in future years until
+removed. Collection stops at the fixed expiry regardless. GitHub schedules
+are best effort and may be delayed/dropped; missing days are not fabricated.
+Five new offline tests (317 expected); first scheduled run not yet proven.
+The older scripts' production_schedule=NOT_ENABLED refers to those scripts
+not managing schedules; this separate workflow is the bounded P8 scheduler.
