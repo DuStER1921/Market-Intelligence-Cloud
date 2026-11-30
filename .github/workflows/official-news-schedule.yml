@@ -1,0 +1,54 @@
+name: OFFICIAL NEWS BOUNDED PILOT
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/official_news_schedule.py
+      - tests/test_official_news_schedule.py
+      - .github/workflows/official-news-schedule.yml
+  schedule:
+    - cron: '3,18,33,48 * 1-7 12 *'
+    - cron: '17 1 8 12 *'
+permissions:
+  contents: read
+concurrency:
+  group: mic-private-storage
+  cancel-in-progress: false
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - id: plan
+        name: Fixed UTC window (no secrets)
+        env:
+          NEWS_CRON: ${{ github.event.schedule }}
+        run: python -m scripts.official_news_schedule plan
+      - name: Existing dependencies
+        if: steps.plan.outputs.action != 'skip'
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Full offline safety tests on push
+        if: steps.plan.outputs.action == 'verify'
+        run: python -m unittest discover -s tests -v
+      - name: Approved official metadata only, then GET-only replay
+        if: steps.plan.outputs.action == 'collect'
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          MIC_NEWS_APPROVAL: APPROVE_OFFICIAL_NEWS_PRIVATE_V1
+          NEWS_EXPECTED_SLOT: ${{ steps.plan.outputs.slot }}
+        run: python -m scripts.official_news_schedule collect
+      - name: Final seven-day independent read-only audit
+        if: steps.plan.outputs.action == 'audit'
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+        run: python -m scripts.official_news_schedule audit

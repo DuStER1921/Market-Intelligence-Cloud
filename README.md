@@ -1155,3 +1155,30 @@ rather than the intended current quarter; fixed only in test helper with
 explicit period identity and additional contraction test, commit
 62903b1072c4188f87fbab1ec28c3d98b9cce0bc.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46430061664/job/141887124726
+
+
+## Official news bounded seven-day pilot (2026-11-30)
+
+Owner-approved continuation after accepted first real capture. Seven full UTC
+days 2026-12-01 through 2026-12-07, 672 expected 15-minute slots. Separate
+Nov 30 manual capture is a baseline, not counted toward coverage. Cron at
+minute 03,18,33,48; actual observation slot, never retroactive. Date/year,
+cron and slot gates, existing private folder and registry, global storage
+concurrency. One standard runner per scheduled poll, new GET-only session
+for readback/replay, no full regression every 15 minutes. Push tests only.
+Dec 8 01:17 UTC final read-only audit, exact 672-slot coverage and cross-day
+version deduplication, first observed within pilot, incomplete coverage exits
+nonzero. No collection beyond expiry; future annual cron wakeups skip unless
+workflow removed. GitHub schedules best effort, may delay/drop. No paid
+runner, no extra credentials, no article fetches. Eight added tests (361
+expected); first scheduled collection and final audit remain unproven.
+
+## CPI missing-period explanation
+
+BLS confirms October 2025 CPI survey data were not collected during the
+appropriations lapse, preventing corresponding October 2026 12-month changes.
+https://www.bls.gov/cpi/notices/2026/12m-changes-202610.htm
+https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm
+Keep exact-lag unavailable; no interpolation, no prior-month substitution,
+no rewrite of sealed P8 captures. Fed weekly changes require the previous
+Wednesday from an observed capture. No collector change needed.
