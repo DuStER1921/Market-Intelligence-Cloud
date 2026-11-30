@@ -1,0 +1,96 @@
+name: PRODUCTION COLLECTOR P5B MACRO NEWS
+on:
+  push:
+    branches: [main]
+    paths:
+      - requirements.txt
+      - scripts/macro_news_probe.py
+      - scripts/macro_news_collector.py
+      - scripts/partition_store.py
+      - scripts/drive_storage.py
+      - tests/test_macro_news_collector.py
+      - tests/test_macro_news_probe.py
+      - .github/workflows/production-collector-p5b.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Synthetic storage, historical vintage probe, or approved private collection
+        type: choice
+        required: true
+        default: synthetic
+        options:
+          - synthetic
+          - vintage_probe
+          - collect_macro
+          - collect_news
+permissions:
+  contents: read
+concurrency:
+  group: mic-private-storage
+  cancel-in-progress: false
+jobs:
+  collector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Offline safety tests
+        run: |
+          python -m compileall -q scripts tests
+          python -m unittest discover -s tests -v
+      - name: Historical FRED vintage probe without storage
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'vintage_probe'
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.macro_news_collector vintage_probe | tee p5b-quality.json
+      - name: Synthetic private storage acceptance
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'synthetic'
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.macro_news_collector synthetic | tee p5b-quality.json
+      - name: Approved private macro collection
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'collect_macro'
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+          MIC_MACRO_NEWS_RESEARCH_APPROVAL: ${{ vars.MIC_MACRO_NEWS_RESEARCH_APPROVAL }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.macro_news_collector collect_macro | tee p5b-quality.json
+      - name: Approved private official news collection
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'collect_news'
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+          MIC_MACRO_NEWS_RESEARCH_APPROVAL: ${{ vars.MIC_MACRO_NEWS_RESEARCH_APPROVAL }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.macro_news_collector collect_news | tee p5b-quality.json
+      - name: Upload sanitized quality report only
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: p5b-quality
+          path: p5b-quality.json
+          if-no-files-found: ignore
+          retention-days: 7

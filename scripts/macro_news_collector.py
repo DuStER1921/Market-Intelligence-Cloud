@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import requests
@@ -168,9 +169,9 @@ def collect_news(store,folder,now,fetch):
     return {"status":"PASS","outcome":outcome,"new_versions":len(value["events"])-before,**counts,
             "missing_slots_since_midnight":(slot%86400)//SLOT+1-counts["polls"]}
 
-def fred_capture(session,day,key,series=None):
+def fred_capture(session,day,key,series=None,require_fresh=True):
     capture={}
-    quality,health=m.fred_api_probe(session,day,key,series_ids=series,capture=capture)
+    quality,health=m.fred_api_probe(session,day,key,series_ids=series,capture=capture,require_fresh=require_fresh)
     require(all(q["status"]=="PASS" for q in quality.values()),"P5_FRED_SOURCE_NOT_QUALIFIED")
     return capture
 
@@ -198,8 +199,8 @@ def revision_summary(older,newer):
 def vintage_probe(session,key,now):
     today=m.aware(now).astimezone(CHICAGO).date()
     first=today-timedelta(days=365);second=today-timedelta(days=180)
-    old=fred_capture(session,first,key,HISTORICAL)
-    new=fred_capture(session,second,key,HISTORICAL)
+    old=fred_capture(session,first,key,HISTORICAL,require_fresh=False)
+    new=fred_capture(session,second,key,HISTORICAL,require_fresh=False)
     return {"status":"PASS","vintage_dates":[first.isoformat(),second.isoformat()],
             "series":revision_summary(old,new),"request_scope":"SIX_HISTORICAL_AS_OF_REQUESTS",
             "intraday_publication_time":"NOT_PROVEN","market_data_written":False}
@@ -230,9 +231,13 @@ def fake_news(now,revision=False):
 
 def synthetic(store):
     day=date(2020,1,2);macro=registry(store,"macro",True);news=registry(store,"news",True)
+    total=0
     for d in (day,day+timedelta(days=1)):
         collect_macro(store,macro,d,fake_macro)
         require(collect_macro(store,macro,d,fake_macro)["outcome"]=="unchanged","P5_MACRO_REPLAY")
+        _,_,counts=partition_read(store,macro,"macro",d)
+        total+=counts["observations"]
+    require(total==72,"P5_MACRO_ROWS")
     now=datetime(2020,1,2,0,1,tzinfo=UTC)
     for offset in (0,2,3):
         t=now+timedelta(seconds=offset*SLOT)
@@ -246,7 +251,7 @@ def synthetic(store):
     require(counts=={"versions":5,"polls":3,"source_polls":12} and
             [p["slot"] for p in journal["polls"]]==[slot_at(now)+i*SLOT for i in (0,2,3)],
             "P5_SYNTHETIC_JOURNAL")
-    return {"status":"PASS","macro_vintages":2,"macro_observations":72,"news_versions":5,
+    return {"status":"PASS","macro_vintages":2,"macro_observations":total,"news_versions":5,
             "news_polls":3,"missing_news_slots":1,"replay_new_rows":0,
             "privacy":"PASS","integrity":"PASS","market_data_written":False}
 
@@ -279,7 +284,7 @@ def main():
                     report["market_data_written"]=report["outcome"]!="unchanged"
     except Exception as exc:
         report.update(m.guarded(lambda:(_ for _ in ()).throw(exc)))
-        if isinstance(exc,StorageError) and len(exc.args)==1 and isinstance(exc.args[0],str) and __import__("re").fullmatch(r"[A-Z0-9_]{1,100}",exc.args[0]):
+        if isinstance(exc,StorageError) and len(exc.args)==1 and isinstance(exc.args[0],str) and re.fullmatch(r"[A-Z0-9_]{1,100}",exc.args[0]):
             report["reason"]=exc.args[0]
         report["write_outcome"]="UNKNOWN_IF_STARTED" if args.mode!="vintage_probe" else "NO_WRITES"
     print(json.dumps(report,indent=2,allow_nan=False))

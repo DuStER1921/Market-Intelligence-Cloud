@@ -551,3 +551,48 @@ FRED date convention: https://fred.stlouisfed.org/help/data/understanding-the-da
 Run 46385216473: success; Ran 181 tests in 2.757s. CORE 22/22 PASS: all 18 FRED API series and four official RSS feeds (95 entries, all with source timestamps). All nine previously failing native monthly/quarterly series passed. Date-range diagnostics reported no observations before requested start or after requested end. Missing values remain explicit; PASS is source qualification, not a guarantee of complete historical coverage. Extended BLS/GDELT NOT_RUN, full gate 22/24 NOT_QUALIFIED. Historical ALFRED vintage qualification remains pending. No market data written and no schedule enabled.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46385216473/job/141733722735
 Next: P5B core private storage candidate and historical vintage qualification, retaining separate extended-source and provider-rights gates.
+
+
+## P5B CORE macro/news private storage candidate (2026-11-30)
+
+Two independent private datasets, reuse PartitionStore, same existing
+FRED key, Drive OAuth, no new dependencies or scheduled workflows.
+- p5_core_macro_v1: immutable gzip JSON per Chicago vintage date,
+  all 18 native-frequency FRED responses, selected contract metadata,
+  original observation value strings (including missing markers),
+  realtime date bounds and per-series actual observed_at UTC. One
+  observed snapshot per date; same-day revisions after first successful
+  capture are not preserved. Replays validate stored bytes and do not
+  refetch. Dates with missing captures are not filled retrospectively.
+- p5_core_news_v1: one gzip JSON journal per UTC day, one poll per
+  15-minute slot. Four qualified official RSS feeds only. Each event
+  version is keyed by SHA256(source, exact URL, normalized title,
+  publication value and precision); repeated content is stored once
+  per day, and same stable IDs across days allow research deduplication.
+  Every source poll retains actual observed_at and version references;
+  first observed across days must be derived from earliest durable poll
+  in full history, not publication time or feed update date. Changed
+  metadata is a new version, not silent replacement. No full articles.
+  No cross-source semantic dedup or claim of complete news history.
+  Missing slots remain missing; no backfill. Cross-slot fetch rejected.
+  Older days are not routinely rewritten; news partition state remains
+  open, historical audit/sealing and cross-day completeness in P6.
+- vintage_probe: three representative CPI, payroll and real GDP
+  series, two historical as-of dates (365 and 180 days before now),
+  six keyed FRED queries, compare overlapping numeric values and report
+  revision counts. No historical value printed or stored. Historical
+  availability is not governed by today's freshness thresholds; native
+  date and vintage range, missing values, count and order remain
+  validated. This is a representative vintage qualification, not an
+  all-series point-in-time history or proof of intraday release time.
+
+Synthetic isolated storage: two macro vintages, 72 synthetic numeric
+observations, five distinct news versions, three poll slots including
+one intentionally missed slot, replay zero new rows. Tests cover
+missing series, missing feed, revision identity, corrupt bytes,
+ambiguous update recovery, midnight stable IDs, historical staleness
+policy and exact source capture. 18 additional tests (199 expected).
+Modes synthetic, vintage_probe, collect_macro, collect_news. Collect
+requires MIC_MACRO_NEWS_RESEARCH_APPROVAL=PRIVATE_RESEARCH_RIGHTS_CONFIRMED_V1
+after provider rights and owner approval; never set automatically.
+No production market writes, BLS/GDELT not included in CORE.

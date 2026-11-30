@@ -101,7 +101,7 @@ def number(text):
     require(value.is_finite(),"INVALID_MACRO_NUMBER")
     return text
 
-def fred_rows(raw,series,today):
+def fred_rows(raw,series,today,require_fresh=True):
     require(series in SERIES,"UNKNOWN_SERIES")
     reader=csv.reader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
     header=next(reader,[])
@@ -118,7 +118,7 @@ def fred_rows(raw,series,today):
         rows.append((day.isoformat(),number(row[1])))
     require(len(rows)>=2,"FRED_INSUFFICIENT_HISTORY")
     age=(today-date.fromisoformat(rows[-1][0])).days
-    require(0<=age<=SERIES[series],"FRED_STALE_SERIES")
+    require(age>=0 and (not require_fresh or age<=SERIES[series]),"FRED_STALE_SERIES")
     return rows,{"status":"PASS","observations":len(rows),"missing_values":missing,
                  "first_observation":rows[0][0],"last_observation":rows[-1][0],
                  "age_calendar_days":age,"vintage":"LATEST_NOT_POINT_IN_TIME"}
@@ -167,7 +167,7 @@ def fred_probe(session,today):
     return results,{"requests_attempted":attempts,"planned_requests":len(FRED_GROUPS),
                     "circuit_open":stop,"method":"FREQUENCY_GROUPED_CSV"}
 
-def fred_api_rows(raw,series,asof,start,diagnostics=None):
+def fred_api_rows(raw,series,asof,start,diagnostics=None,require_fresh=True):
     body=json.loads(raw)
     require(isinstance(body,dict),"FRED_API_SCHEMA")
     stamp=asof.isoformat()
@@ -205,12 +205,13 @@ def fred_api_rows(raw,series,asof,start,diagnostics=None):
         last=date.fromisoformat(row["realtime_end"])
         require(first<=asof<=last,"FRED_API_ROW_VINTAGE")
         writer.writerow((row["date"],row["value"]))
-    _,q=fred_rows(buffer.getvalue().encode(),series,asof)
+    _,q=fred_rows(buffer.getvalue().encode(),series,asof,require_fresh=require_fresh)
     q.update(vintage="AS_OF_DATE_NOT_INTRADAY_POINT_IN_TIME",
-             vintage_date=stamp,provider="FRED_API_V1")
+             vintage_date=stamp,provider="FRED_API_V1",
+             freshness_policy="CORE" if require_fresh else "HISTORICAL_NOT_GATED")
     return q
 
-def fred_api_probe(session,asof,key,series_ids=None,capture=None):
+def fred_api_probe(session,asof,key,series_ids=None,capture=None,require_fresh=True):
     series_ids=tuple(SERIES) if series_ids is None else tuple(series_ids)
     require(bool(series_ids) and len(set(series_ids))==len(series_ids) and set(series_ids)<=set(SERIES),"UNKNOWN_SERIES")
     health={"method":"FRED_API_V1","requests_attempted":0,
@@ -232,7 +233,7 @@ def fred_api_probe(session,asof,key,series_ids=None,capture=None):
                 "observation_start":start.isoformat(),"observation_end":asof.isoformat(),
                 "realtime_start":asof.isoformat(),"realtime_end":asof.isoformat(),
                 "units":"lin","output_type":1,"sort_order":"asc","limit":FRED_LIMIT,"offset":0})
-            results[series]=fred_api_rows(raw,series,asof,start,details)
+            results[series]=fred_api_rows(raw,series,asof,start,details,require_fresh=require_fresh)
             if capture is not None:
                 body=json.loads(raw)
                 fields=("realtime_start","realtime_end","units","output_type","sort_order","order_by","offset","count")
