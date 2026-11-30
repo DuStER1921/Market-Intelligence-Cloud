@@ -1,0 +1,30 @@
+name: P7A ORIGINAL MACRO SOURCE QUALIFICATION
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/bls_source_probe.py
+      - tests/test_bls_source_probe.py
+      - scripts/macro_news_collector.py
+      - .github/workflows/p7a-original-macro-source.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Offline tests
+        run: python -m unittest discover -s tests -v
+      - name: BLS original numerical API qualification
+        if: github.event_name == 'workflow_dispatch'
+        run: python -m scripts.bls_source_probe

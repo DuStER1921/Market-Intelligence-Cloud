@@ -264,6 +264,8 @@ def main():
             with requests.Session() as session:
                 report.update(vintage_probe(session,key,m.now_utc()))
         else:
+            # FRED API terms explicitly restrict archival use; a generic owner flag is insufficient.
+            require(args.mode!="collect_macro","FRED_ARCHIVE_PERMISSION_REQUIRED")
             if args.mode.startswith("collect_"):
                 require(os.environ.get("MIC_MACRO_NEWS_RESEARCH_APPROVAL")==APPROVAL,"PROVIDER_RIGHTS_NOT_CONFIRMED")
             with requests.Session() as storage:

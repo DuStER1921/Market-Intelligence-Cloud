@@ -663,3 +663,71 @@ Manual workflow .github/workflows/restart-replay-p6b.yml.
 Production rollout remains gated on provider rights, owner approval,
 schedule/coverage review and a bounded real-data pilot. BLS/GDELT
 remain unqualified; ALFRED representative sample only.
+
+
+## P6B acceptance (2026-11-30)
+
+Run 46393794449: 216/216 offline tests in 10.760s; eight collectors
+replayed in a fresh job; 22 objects verified; zero writes and provider
+fetches. Baseline and final manifest identical:
+594b7fa9ac727df4f4a7ec73777822a18c9c93e16c7ac5e24209f2381c18da66
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46393794449/job/141762554195
+
+## P7A production readiness: rights before retention
+
+Technical acceptance is not permission to retain provider data. Review
+as of 2026-11-30: FRED consolidated legal terms, Prohibitions for FRED API
+(k), (l), expressly restrict AI/software development use and storing,
+caching and archiving API content. Do not activate FRED collection,
+and suspend further FRED qualification pending clarification/permission.
+Existing synthetic fixtures remain usable; no real FRED data has been
+written by accepted runs. Hard-block collect_macro even if a generic
+owner approval variable is set. A future approved policy change requires
+documented provider permission and code review, not a flag workaround.
+Source: https://fred.stlouisfed.org/legal/terms/
+https://fred.stlouisfed.org/news/2024/06/weve-updated-our-terms-of-use-action-requested
+
+Binance public REST retention: permission remains unresolved (Vision
+dataset terms and REST endpoint scope need confirmation).
+https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md
+https://github.com/binance/binance-public-data/issues/502
+Alpaca: verify actual account's exchange agreements for delayed SIP
+retention and personal noncommercial research.
+https://alpaca.markets/disclosures/market-data
+DEX: DeFiLlama terms restrict copying/mirroring; GeckoTerminal and
+DEX Screener retention rights require separate scope confirmation.
+https://defillama.com/terms
+https://www.geckoterminal.com/terms-conditions
+https://docs.dexscreener.com/api/api-terms-and-conditions
+Do not activate a group collector if only part of its provider scope
+is approved. Official RSS metadata rights must be checked individually.
+No rights flags changed, no schedule activated.
+
+Original-source route: BLS publishes public-domain numeric data
+(exceptions for copyrighted images), requests attribution. Official
+V1 public data API permits unregistered access. Qualify CPI, core CPI,
+total nonfarm payroll level, unemployment rate directly, using a
+single POST with three calendar years, four series, no key. No attempt
+to bypass the blocked BLS RSS endpoint; independent documented API.
+No historical point-in-time claims: the API returns latest revisions.
+Do not silently merge this source with FRED vintage datasets. Report
+only validated counts/period bounds; missing months are not fabricated.
+Six new tests (222 expected). No real writes. If BLS API also refuses
+access, stop without bypass. Next qualify original BEA/Treasury/Fed Board
+and other permitted sources separately as needed.
+https://www.bls.gov/opub/copyright-information.htm
+https://www.bls.gov/developers/api_signature.htm
+https://www.bls.gov/developers/api_python.htm
+
+P7 proposed bounded pilot (not activated): 7 UTC days with explicit
+start/end, approved source subset, private storage, 1GB project cap,
+2GB account reserve; no new paid services. 15-minute Binance/news
+checks, session-aware stock checks, 30-minute DEX snapshots, daily
+macro/chain where permitted; consolidate schedule only after timed
+runtime/coverage tests. GitHub public standard runners are free but
+scheduling can delay/drop and inactivity can disable it. Measure
+actual coverage and missed slots, do not equate a green run with full
+seven-day coverage. Require manual owner approval and hard expiry
+before enabling cron. Do not create cron while rights unresolved.
+https://docs.github.com/en/actions/concepts/billing-and-usage
+https://docs.github.com/en/actions/how-tos/troubleshoot-workflows
