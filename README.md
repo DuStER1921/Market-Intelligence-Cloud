@@ -544,3 +544,10 @@ series, different dates, bad native labels and true out-of-range data.
 Four new tests; 181 expected. No new credentials or dependencies.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46383742616/job/141728820398
 FRED date convention: https://fred.stlouisfed.org/help/data/understanding-the-data/date-format/
+
+
+## P5A core acceptance evidence (2026-11-30)
+
+Run 46385216473: success; Ran 181 tests in 2.757s. CORE 22/22 PASS: all 18 FRED API series and four official RSS feeds (95 entries, all with source timestamps). All nine previously failing native monthly/quarterly series passed. Date-range diagnostics reported no observations before requested start or after requested end. Missing values remain explicit; PASS is source qualification, not a guarantee of complete historical coverage. Extended BLS/GDELT NOT_RUN, full gate 22/24 NOT_QUALIFIED. Historical ALFRED vintage qualification remains pending. No market data written and no schedule enabled.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46385216473/job/141733722735
+Next: P5B core private storage candidate and historical vintage qualification, retaining separate extended-source and provider-rights gates.
