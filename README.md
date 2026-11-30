@@ -943,3 +943,25 @@ reported, same-day replay does not fetch or write. Real data collection is
 not scheduled; push runs read-only preflight only. Nine additional tests
 (302 expected). No recurring cron until explicit pilot approval and review.
 First real write and real-data restart remain unproven.
+
+
+## P8 preflight acceptance (2026-11-30)
+
+Run 46416623017, job 141840924331: 302/302 offline PASS, read-only
+Drive preflight PASS. Owner approval required; zero real writes. The earlier
+300/302 error was a test-double metadata signature mismatch, fixed in
+84dfe482f8ebe4d5afb832e6ad555c2f2349587a. No real collection started.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46416623017/job/141840924331
+
+## P8 independent real-pilot audit candidate
+
+Separate fresh GitHub job after each successful manual collect, or manual
+mode audit. GET-only Drive transport, no market secrets. Check registry,
+full inventory, sealed payloads, SHA256, period alignment and exact derived
+spreads; reconstruct first-observed timestamps and numerical revisions.
+Before/after inventory identity, optional pinned manifest for an unchanged
+capture set. Missing completed UTC dates are separated from pending dates.
+Seven-day pilot acceptance only after expiry and seven captured dates;
+expired incomplete coverage exits nonzero. Missing data never repaired by
+this reader. Ten new offline tests (312 expected); real audit pending owner
+approved first capture. No cron or new provider permissions.
