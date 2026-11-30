@@ -1239,3 +1239,16 @@ crypto/stock/DEX/risk panels. Six Node built-in tests. No paid hosting.
 A public authenticated live dashboard is not claimed; local file selection
 is the privacy-preserving first version. Private report generation must pass
 before any real snapshot is available.
+
+
+## DEX context offline candidate
+
+Reuse P4 validated chain, fixed pool and snapshot schemas. Exact prior
+7-day nominal stablecoin supply and TVL changes, DEX volume ratios/share
+across three tracked chains, 48 closed 5m pool bars, open-to-close return,
+one-hour turnover RVOL versus preceding three nonoverlapping hours,
+zero-reported-volume count. Keep snapshot provider orientation and rolling
+windows separate; price freshness not proven by retrieval timestamp.
+No claim of capital inflows, bridge flow, or actual trades in zero-volume
+intervals. Eight offline tests (397 expected). Provider usage rights still
+unresolved; no real provider calls or retention.
