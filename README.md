@@ -912,3 +912,34 @@ The manifest is first measured in P7C (not a previously accepted P7B hash).
 Eight offline tests (293 expected). No data creation, no production collection,
 no schedule; P7C tests fresh-job replay, not physical crash or continuous soak.
 P6 baseline and scope remain unchanged. Live acceptance pending.
+
+
+## P7C acceptance (2026-11-30)
+
+Run 46414417571, job 141833349020: 293/293 offline PASS, independent Drive
+replay PASS; 3 objects, 3556 bytes, 52 observations, one revision, no writes
+or market provider fetches. Before/after manifest:
+eee4449173f2ddf95088c1b958eb4d918a93388a34a160496301988ec0817d4e
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46414417571/job/141833349020
+
+## P8 original macro private pilot candidate (2026-11-30)
+
+Scope only original published numeric BLS, BEA NIPA, Treasury nominal and
+real yields, and Fed Board H.4.1. Source-specific reuse evidence in registry:
+BLS copyright/API terms, BEA public-domain FAQ/API terms, both Treasury
+Data.gov CC0 entries, Fed Board disclaimer. Attribution and disclaimers on
+project home page and immutable registry. No logos or third-party data.
+This review is limited to those exact datasets; it is not general legal advice.
+FRED remains hard blocked. Binance/Alpaca/DEX/news rights unchanged.
+
+Manual-only seven UTC day campaign; start inclusive and end exclusive,
+owner must type APPROVE_PRIVATE_MACRO_PILOT_V1 and supply a start date.
+One sealed complete capture per UTC day, no future/retroactive captures,
+no backdating missed days, no automatic retries. No numeric logs. Private
+folder p8_original_macro_pilot_v1_<start>; existing synthetic data untouched.
+Validate 23 native and three derived series including exact same-date spread
+arithmetic; verify all prior snapshots and quota before writing. Missing days
+reported, same-day replay does not fetch or write. Real data collection is
+not scheduled; push runs read-only preflight only. Nine additional tests
+(302 expected). No recurring cron until explicit pilot approval and review.
+First real write and real-data restart remain unproven.

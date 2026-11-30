@@ -67,9 +67,9 @@ def instant(value):
 def row_key(row):
     return row["provider"], row["series"], row["period_date"]
 
-def validate(value, day):
+def validate(value, day, *, source="SYNTHETIC_ONLY"):
     require(isinstance(value,dict) and set(value)=={"schema","source","capture_day","rows"}
-            and value["schema"]==FORMAT and value["source"]=="SYNTHETIC_ONLY"
+            and value["schema"]==FORMAT and value["source"]==source
             and value["capture_day"]==day.isoformat(), "P7B_IDENTITY")
     rows = value["rows"]
     require(isinstance(rows,list) and 0<len(rows)<=MAX_ROWS, "P7B_ROW_COUNT")
