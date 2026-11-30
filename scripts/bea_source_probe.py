@@ -11,12 +11,12 @@ from scripts.bls_source_probe import ContractError, require
 URL = "https://apps.bea.gov/api/data/"
 MAX_BYTES = 4_000_000
 TABLES = {
-    "T10106": ("Q", {"A191RX": ("real_gdp", "gross domestic product", "chained", None)}),
-    "T20804": ("M", {"DPCERG": ("pce_price_index", "personal consumption expenditures", "price index", "1"),
-                     "DPCCRG": ("core_pce_price_index", "pce excluding food and energy", "price index", "25")}),
+    "T10106": ("Q", {"A191RX": ("real_gdp", "gross domestic product", "chained dollars", "1")}),
+    "T20804": ("M", {"DPCERG": ("pce_price_index", "personal consumption expenditures", "fisher price index", "1"),
+                     "DPCCRG": ("core_pce_price_index", "pce excluding food and energy", "fisher price index", "25")}),
     "T20600": ("M", {"A065RC": ("personal_income", "personal income", "current dollars", "1"),
-                     "DPCERC": ("personal_consumption", "personal consumption expenditures", "current dollars", None),
-                     "A229RX": ("real_disposable_income", "disposable personal income", "chained", None)}),
+                     "DPCERC": ("personal_consumption", "personal consumption expenditures", "current dollars", "29"),
+                     "A067RX": ("real_disposable_income", "total, billions of chained", "chained dollars", "37")}),
 }
 
 def period(label, frequency, startyear, today):
@@ -54,11 +54,11 @@ def parse(raw, table, today, startyear):
         unit = row.get("CL_UNIT", "")
         multiplier = str(row.get("UNIT_MULT", ""))
         require(isinstance(desc, str) and description in desc.lower(), "BEA_DESCRIPTION")
-        require(isinstance(metric_name, str) and metric in metric_name.lower(), "BEA_METRIC")
+        require(isinstance(metric_name, str) and metric == metric_name.strip().lower(), "BEA_METRIC")
         require(isinstance(line, str) and re.fullmatch(r"\d+", line) is not None
                 and (expected_line is None or line == expected_line), "BEA_LINE")
-        require(isinstance(unit, str) and 0 < len(unit) <= 128 and
-                multiplier in (("0",) if metric == "price index" else ("6", "9")), "BEA_UNIT")
+        require(isinstance(unit, str) and unit.strip().lower() == "level" and
+                multiplier == ("0" if metric == "fisher price index" else "6"), "BEA_UNIT")
         meta = (line, metric_name, unit, multiplier)
         require(code not in metadata or metadata[code] == meta, "BEA_METADATA_CHANGE")
         metadata[code] = meta
@@ -98,20 +98,27 @@ def probe(session, today, key):
     startyear = today.year-2
     series = {}
     for table, (freq, _) in TABLES.items():
-        with session.get(URL, params={"UserID": key, "method": "GetData", "DataSetName": "NIPA",
-                        "TableName": table, "Frequency": freq,
-                        "Year": ",".join(map(str, range(startyear, today.year+1))),
-                        "ResultFormat": "JSON"}, timeout=(5, 35), stream=True,
-                        allow_redirects=False) as response:
-            if response.status_code != 200:
-                raise requests.HTTPError("BEA HTTP error", response=response)
-            raw = bytearray()
-            for chunk in response.iter_content(chunk_size=65536):
-                require(len(raw)+len(chunk) <= MAX_BYTES, "BEA_RESPONSE_CAP")
-                raw.extend(chunk)
-        series.update(parse(bytes(raw), table, today, startyear))
+        try:
+            series.update(fetch_table(session, today, key, startyear, table, freq))
+        except (requests.RequestException, ContractError, ValueError, KeyError, TypeError) as exc:
+            exc.bea_table = table
+            raise
     return {"status": "PASS", "source": "BEA_NIPA_API", "qualified_series": len(series),
             "series": series, "vintage": "LATEST_OBSERVED_NOT_HISTORICAL_PIT"}
+
+def fetch_table(session, today, key, startyear, table, freq):
+    with session.get(URL, params={"UserID": key, "method": "GetData", "DataSetName": "NIPA",
+                    "TableName": table, "Frequency": freq,
+                    "Year": ",".join(map(str, range(startyear, today.year+1))),
+                    "ResultFormat": "JSON"}, timeout=(5, 35), stream=True,
+                    allow_redirects=False) as response:
+        if response.status_code != 200:
+            raise requests.HTTPError("BEA HTTP error", response=response)
+        raw = bytearray()
+        for chunk in response.iter_content(chunk_size=65536):
+            require(len(raw)+len(chunk) <= MAX_BYTES, "BEA_RESPONSE_CAP")
+            raw.extend(chunk)
+    return parse(bytes(raw), table, today, startyear)
 
 def main():
     report = {"mode": "original_source_probe", "status": "FAIL",
@@ -122,12 +129,16 @@ def main():
             report.update(probe(session, today, os.environ.get("BEA_API_KEY")))
     except Exception as exc:
         report["error_type"] = type(exc).__name__
+        if getattr(exc, "bea_table", None) in TABLES:
+            report["failed_table"] = exc.bea_table
         if isinstance(exc, ContractError):
             report["reason"] = str(exc)
         if isinstance(exc, requests.HTTPError) and exc.response is not None:
             report["http_status"] = exc.response.status_code
             if exc.response.status_code in (401, 403, 429):
                 report.update(status="BLOCKED", reason="PROVIDER_ACCESS_REFUSED")
+            elif exc.response.status_code in (500, 502, 503, 504):
+                report.update(status="BLOCKED", reason="PROVIDER_TEMPORARILY_UNAVAILABLE")
     # Never emit exception strings, URLs, raw responses, or keys.
     print(json.dumps(report, indent=2, allow_nan=False))
     return 0 if report["status"] == "PASS" else 1

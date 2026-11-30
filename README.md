@@ -774,3 +774,18 @@ Missing/malformed key blocks without any request. No fallback or retries.
 12 new offline tests (246 expected); live qualification pending. No storage,
 cron, dependencies or changes to accepted providers. Latest observed revisions,
 not historical PIT. Official API: https://apps.bea.gov/API/docs/
+
+
+### P7A BEA qualification repair — 2026-11-30
+
+Run 46403558340: 246/246 offline tests passed, live BEA HTTP 503.
+Provider availability failure, not evidence of invalid credentials or a parser
+failure. One manual rerun requested; no automatic retries. Independently fix
+real disposable income mapping to A067RX, table T20600 line 37 (aggregate,
+not per capita), require exact level units and multipliers, add safe failed
+table diagnostics and classify 5xx unavailable as BLOCKED. Four added tests
+(250 expected). No key or raw payload logging; no storage or schedule.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46403558340/job/141795951772
+Metadata references: https://apps.bea.gov/iTable/?1903=58&1921=survey&isuri=1&reqid=19&step=3
+https://www.factiq.com/catalog/bea/nipa?page=2
+Actual live BEA qualification remains required.
