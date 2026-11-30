@@ -19,6 +19,11 @@ class PilotStore(MemoryStore):
                    "mimeType":MIME_FOLDER,"appProperties":{"mic_schema":SCHEMA,"kind":"dataset"}}
         self.drive.private.return_value=self.meta
         self.check_budget=Mock()
+    def verify_meta(self,meta,parent,name,mime,props=None):
+        super().verify_meta(meta,parent,name,mime)
+        if props is not None and meta["appProperties"]!=props:
+            raise StorageError("META")
+        return meta
     def folder(self,parent,name):
         self.created=True
         return FOLDER
