@@ -731,3 +731,25 @@ seven-day coverage. Require manual owner approval and hard expiry
 before enabling cron. Do not create cron while rights unresolved.
 https://docs.github.com/en/actions/concepts/billing-and-usage
 https://docs.github.com/en/actions/how-tos/troubleshoot-workflows
+
+
+## P7A Treasury source candidate (2026-11-30)
+
+BLS source qualification run 46395476521: 222/222 tests, 4/4 series PASS,
+latest observed values, not historical PIT. No data stored.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46395476521/job/141768289867
+
+Treasury source probe uses the documented official Atom XML feed, two calendar
+years each for nominal and real par yields (four bounded requests). Eight
+series, three same-date percentage-point spreads; the nominal-real difference
+is an inflation compensation proxy, not pure expectations. Missing fields are
+not filled; no assertion of full trading-calendar coverage. No source values
+printed, no persistent writes, no schedule, no key or new dependencies.
+Manual workflow P7A TREASURY SOURCE QUALIFICATION. 12 added tests (234 expected);
+actual CI and live qualification pending. Provider rights remain a separate
+gate. BEA official NIPA API requires a free key; Fed DDP is retiring and must
+not be a new permanent dependency. No changes to FRED prohibition.
+Sources: https://home.treasury.gov/treasury-daily-interest-rate-xml-feed
+https://home.treasury.gov/developer-notice-xml-changes
+https://apps.bea.gov/api/
+https://www.federalreserve.gov/data/ddp-retirement-frequently-asked-questions.htm
