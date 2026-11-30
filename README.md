@@ -1029,3 +1029,40 @@ are best effort and may be delayed/dropped; missing days are not fabricated.
 Five new offline tests (317 expected); first scheduled run not yet proven.
 The older scripts' production_schedule=NOT_ENABLED refers to those scripts
 not managing schedules; this separate workflow is the bounded P8 scheduler.
+
+
+## P8 bounded schedule push acceptance (2026-11-30)
+
+Run 46421070450: plan job 141856074883 317/317 PASS; read-only audit job
+141856327079 PASS, original real manifest unchanged, 5555 observations,
+zero writes and provider fetches. Collection skipped on push as designed.
+First real cron invocation not yet proven.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46421070450
+
+## Official news metadata rights and narrow qualification (2026-11-30)
+
+Fed Board own materials generally public domain with attribution:
+https://www.federalreserve.gov/disclaimer.htm and official RSS guidance
+https://www.federalreserve.gov/feeds/feeds.htm. BEA own website content
+public domain unless indicated, with source citation:
+https://www.bea.gov/about/policies-and-information/linking. ECB allows
+accurate reuse of directly obtained material with attribution, subject to
+exceptions for named-author documents:
+https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html.
+Scope is only original feed title, URL, publication precision/date/time and
+observed time for first-party monetary releases, speech link metadata,
+BEA news releases, and ECB press releases; no full text, papers, third-party
+material or logos. Exact official host and narrow path filters; excluded
+entries counted. No storage yet; live qualification without FRED or any
+credentials, eight new tests (325 expected). Not complete news coverage or
+news sentiment. No changes to P5B writer or macro schedule.
+
+Binance public REST docs confirm the unauthenticated endpoint but not
+private archive rights: https://developers.binance.com/en/docs/products/spot/rest-api.
+Vision dataset terms are separate and cannot establish REST permission:
+https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md.
+Alpaca's free plan access is not proof of private SIP retention rights:
+https://docs.alpaca.markets/us/docs/about-market-data-api and
+https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf.
+Both remain blocked for new production storage until account/provider
+conditions establish scope. No bypass, paid fallback or public data export.

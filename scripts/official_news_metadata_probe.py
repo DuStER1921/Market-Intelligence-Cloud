@@ -1,0 +1,78 @@
+"""Qualify first-party official RSS metadata only; no storage or article fetches."""
+import json
+from datetime import date, datetime, timezone
+from urllib.parse import urlsplit
+import requests
+
+from scripts import macro_news_probe as m
+
+RIGHTS = {
+    "FED_MONETARY": "https://www.federalreserve.gov/disclaimer.htm",
+    "FED_SPEECHES": "https://www.federalreserve.gov/disclaimer.htm",
+    "BEA": "https://www.bea.gov/about/policies-and-information/linking",
+    "ECB": "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html",
+}
+# Scope intentionally narrower than the rolling RSS feeds. Speech titles and
+# links are metadata only; no speech text, working papers or named-author documents.
+PATHS = {
+    "FED_MONETARY": {"www.federalreserve.gov": ("/newsevents/pressreleases/monetary",)},
+    "FED_SPEECHES": {"www.federalreserve.gov": ("/newsevents/speech/",)},
+    "BEA": {"www.bea.gov": ("/news/", "/newsreleases/"),
+            "apps.bea.gov": ("/news/", "/newsreleases/")},
+    "ECB": {"www.ecb.europa.eu": ("/press/pr/date/",)},
+}
+FIELDS = {"source","url","title","published","published_precision","observed_at"}
+
+def allowed_link(source, value):
+    url = urlsplit(m.source_url(value))
+    path = url.path
+    return (url.scheme == "https" and url.port in (None,443) and
+            not any(x in path for x in ("%", "\\", "//")) and
+            not any(x in (".","..") for x in path.split("/")) and
+            any(path.startswith(prefix) and len(path)>len(prefix)
+                for prefix in PATHS[source].get(url.hostname, ())))
+
+def select(raw,source,observed):
+    m.require(source in RIGHTS,"NEWS_RIGHTS_SCOPE")
+    rows,quality=m.rss_rows(raw,source,observed)
+    eligible=[]
+    for row in rows:
+        m.require(set(row)==FIELDS and row["source"]==source,"NEWS_METADATA_FIELDS")
+        if not allowed_link(source,row["url"]):
+            continue
+        if row["published_precision"]=="DATE_ONLY":
+            m.require(date.fromisoformat(row["published"])<=observed.date(),"NEWS_FUTURE_DATE")
+        eligible.append(row)
+    m.require(bool(eligible),"NEWS_NO_ELIGIBLE_FIRST_PARTY_METADATA")
+    return eligible,{"status":"PASS","feed_entries":quality["entries"],
+                     "eligible_entries":len(eligible),"excluded_entries":len(rows)-len(eligible),
+                     "duplicate_entries":quality["duplicate_entries"],
+                     "with_source_timestamp":sum(r["published_precision"]=="TIMESTAMP" for r in eligible),
+                     "without_source_timestamp":sum(r["published_precision"]!="TIMESTAMP" for r in eligible),
+                     "scope":"FIRST_PARTY_TITLE_LINK_PUBLICATION_METADATA_ONLY",
+                     "coverage":"FILTERED_ROLLING_FEED_NOT_COMPLETE_HISTORY"}
+
+def run(session,clock=lambda:datetime.now(timezone.utc)):
+    report={"mode":"official_news_metadata_qualification","providers":{},
+            "market_data_written":False,"production_schedule":"NOT_ENABLED",
+            "article_fetches":0}
+    for source in RIGHTS:
+        def check():
+            _,quality=select(m.fetch(session,m.FEEDS[source]),source,clock())
+            return quality
+        result=m.guarded(check)
+        if result.get("http_status") in (401,403,429,500,502,503,504):
+            result["status"]="BLOCKED"
+        report["providers"][source]=result
+    report["qualified_sources"]=sum(x["status"]=="PASS" for x in report["providers"].values())
+    report["status"]="PASS" if report["qualified_sources"]==len(RIGHTS) else "NOT_READY"
+    return report
+
+def main():
+    with requests.Session() as session:
+        report=run(session)
+    print(json.dumps(report,indent=2,allow_nan=False))
+    return 0 if report["status"]=="PASS" else 1
+
+if __name__=="__main__":
+    raise SystemExit(main())
