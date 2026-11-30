@@ -1224,3 +1224,18 @@ immutable registry and replaceable latest.json, digest and readback,
 monotonic report timestamp, no raw-data writes or market API credentials.
 Public logs counts/hash only. Push and manual report generation, not a
 new recurring schedule. Eight tests (389 expected). Real report pending.
+
+
+## Private dashboard viewer
+
+Static GitHub Pages viewer docs/dashboard.html, CSS and browser module only.
+Download private market_context_private_v1/latest.json from the app-owned
+Drive directory, then select it in the viewer. No upload, no storage in
+browser, no OAuth credentials in client, no external scripts, no automatic
+network calls. CSP denies connections and form submission. DOM text rendering
+for headlines; source links restricted to official HTTPS hosts/paths. Shows
+freshness recomputed at load, macro features, news and explicit blocked
+crypto/stock/DEX/risk panels. Six Node built-in tests. No paid hosting.
+A public authenticated live dashboard is not claimed; local file selection
+is the privacy-preserving first version. Private report generation must pass
+before any real snapshot is available.
