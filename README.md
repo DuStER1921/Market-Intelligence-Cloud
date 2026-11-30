@@ -603,3 +603,35 @@ No production market writes, BLS/GDELT not included in CORE.
 Run 46387848243: 199/199 offline tests passed in 3.432s; synthetic private storage PASS. Two macro vintages, 72 observations, five news versions, three news polls, one intentionally missing news slot, zero new rows on replay, privacy and integrity PASS. No real market data written; production schedule NOT_ENABLED. Historical vintage probe and approved collection steps skipped.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46387848243/job/141742590694
 Next gate: manual P5B vintage_probe (CPIAUCSL, PAYEMS, GDPC1; two historical as-of dates; six FRED API requests). No storage credentials required for this mode. BLS/GDELT, complete historical vintage coverage, provider rights and production integration remain separate gates.
+
+
+## P5B historical vintage acceptance (2026-11-30)
+
+Run 46389675030: 199/199 offline tests; six historical as-of requests
+PASS for 2025-11-30 and 2026-06-03. Common numeric observations/revised:
+CPIAUCSL 29/29, PAYEMS 29/29, GDPC1 9/0. Representative sample only;
+no exact intraday publication timing established, no market data stored.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46389675030/job/141748696524
+
+## P6A independent read-only integration audit candidate
+
+Audit the eight existing isolated synthetic datasets (8 registries,
+14 partitions, 22 objects) from a fresh GitHub job. Exact expected names
+and boundaries anchored to the accepted synthetic scenarios detect old
+and terminal partition deletion; re-read all bytes with existing
+privacy, digest, schema and calendar validators, confirm intentional
+snapshot/news gaps; compare inventories after reading. No collector
+invocation or generation of replacement data on Drive, no mutating
+methods delegated, no production-folder traversal. Only existing
+Drive OAuth credentials, no market keys, no new dependencies.
+A deterministic manifest digest includes internal object identities,
+sizes, schema properties and content hashes; only the digest and
+counts are public. Independent second run can compare that digest.
+Not an external immutable signature; not proof of historical market
+coverage or detection of coordinated tampering before first audit.
+Ten additional offline integration tests (209 expected).
+Manual workflow .github/workflows/integration-audit-p6a.yml.
+No cron, no real market collection or production permission changes.
+P6B separate replay/restart and production readiness review follows
+actual P6A acceptance. BLS/GDELT, broader ALFRED coverage and provider
+rights remain separate open gates.
