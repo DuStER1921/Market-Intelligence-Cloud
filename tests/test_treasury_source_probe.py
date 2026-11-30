@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import Mock, MagicMock
 import requests
 
 from scripts import treasury_source_probe as t
@@ -72,7 +72,7 @@ class TreasuryTests(unittest.TestCase):
             t.summarize({date(2026,10,1): 1, date(2026,10,2): 2}, TODAY)
 
     def test_refusal_no_retry(self):
-        session = Mock()
+        session = MagicMock()
         response = session.get.return_value.__enter__.return_value
         response.status_code = 403
         with self.assertRaises(requests.HTTPError):
