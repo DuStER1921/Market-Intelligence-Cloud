@@ -1107,3 +1107,27 @@ and last poll, two-object manifest before/after. No provider fetches or
 writes; no claim of cross-day completeness. Seven tests (343 expected).
 Push only synthetic; real collect still requires explicit owner approval.
 No news cron. Existing macro campaign unchanged.
+
+
+## Official news independent replay acceptance (2026-11-30)
+
+Run 46423425011: storage job 141864152707 343/343 offline PASS; audit
+job 141864548320 PASS, two verified objects, 1351 bytes, 5 versions,
+3 polls, 12 source polls, one missing slot, zero writes/fetches. Manifest
+99c867db4fab35c75ed7bab9cb25082bcec2edb521ccb47545acaa9937302be6.
+Real news capture still requires owner dispatch mode collect with
+APPROVE_OFFICIAL_NEWS_PRIVATE_V1 at
+https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/workflows/official-news-storage.yml.
+
+## Macro feature engine initial candidate
+
+Read-only private P8 campaign input, validated captures and stable manifest.
+Select latest complete snapshot available at as-of timestamp, never use later
+revisions. Exact calendar lags: CPI/core CPI/PCE YoY, PCE/core PCE MoM,
+real disposable income MoM, real GDP annualized QoQ, payrolls monthly change,
+unemployment level/change, Treasury levels and spreads, Fed levels and exact
+prior Wednesday changes if observed. No substitution when period absent,
+no historical release-time claims, no composite risk score or trade signals.
+Raw numerical values remain in memory; public job prints only counts,
+availability names and manifest. Nine tests (352 expected), live read-only
+calculation on push. No scheduler or collector changes.

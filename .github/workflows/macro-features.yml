@@ -1,0 +1,35 @@
+name: MACRO FEATURES READ ONLY
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/macro_features.py
+      - tests/test_macro_features.py
+      - .github/workflows/macro-features.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mic-private-storage
+  cancel-in-progress: false
+jobs:
+  features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Offline tests
+        run: python -m unittest discover -s tests -v
+      - name: Real private macro feature calculation (counts only)
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+        run: python -m scripts.macro_features
