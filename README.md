@@ -965,3 +965,29 @@ Seven-day pilot acceptance only after expiry and seven captured dates;
 expired incomplete coverage exits nonzero. Missing data never repaired by
 this reader. Ten new offline tests (312 expected); real audit pending owner
 approved first capture. No cron or new provider permissions.
+
+
+## P8 final preflight and audit-code acceptance (2026-11-30)
+
+Run 46417484302, job 141843779979, commit b7a41418a74ff12ce5ff7caa3b9e7ce9aba2a002:
+312/312 tests PASS (5.787 s), read-only Drive preflight PASS. Collection
+and independent real-data audit skipped as designed. No real market data
+stored by this run. Evidence:
+https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46417484302/job/141843779979
+
+### Owner launch procedure (manual only)
+
+Open https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/workflows/p8-original-macro-pilot.yml
+on main. Select Run workflow, mode collect, start_date equal to the chosen
+first UTC capture date, and approval APPROVE_PRIVATE_MACRO_PILOT_V1.
+For a campaign beginning 2026-11-30, eligible UTC capture dates are
+2026-11-30 through 2026-12-06 inclusive, with expiry 2026-12-07 00:00 UTC.
+Use the same start date on subsequent daily manual runs. Do not shift the
+start date to conceal a missed capture. The independent audit job must pass
+after collection. Verify outcome created on first run, unchanged on same-day
+replay, and no provider fetches or writes in the independent audit. At expiry
+run mode audit using the same start date; final acceptance requires all seven
+dates. Do not provide expected_manifest for a growing capture set.
+No cron yet; daily scheduling requires separate approval and design review.
+Do not activate unapproved providers. No claim of real write acceptance or
+complete seven-day coverage until actual evidence exists.
