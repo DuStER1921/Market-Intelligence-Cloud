@@ -32,6 +32,33 @@ def allowed_link(source, value):
             any(path.startswith(prefix) and len(path)>len(prefix)
                 for prefix in PATHS[source].get(url.hostname, ())))
 
+def diagnostic(source,rows):
+    # Fixed buckets only; never log article links, headlines, or arbitrary path strings.
+    counts={}
+    for row in rows:
+        u=urlsplit(row["url"])
+        if u.hostname not in PATHS[source]:
+            key="other_host"
+        elif u.scheme!="https":
+            key="non_https"
+        elif "%" in u.path:
+            key="percent_encoded_path"
+        elif u.port not in (None,443) or "\\" in u.path or "//" in u.path or any(x in (".","..") for x in u.path.split("/")):
+            key="unsafe_path_or_port"
+        elif any(u.path.startswith(x) for x in PATHS[source][u.hostname]):
+            key="allowed_path"
+        elif source=="ECB":
+            key=next((label for prefix,label in (
+                ("/press/pr/","ecb_press_release_other"),("/press/stats/","ecb_statistics"),
+                ("/press/key/","ecb_speech"),("/press/inter/","ecb_interview"),
+                ("/press/accounts/","ecb_accounts"),("/press/govcdec/","ecb_governing_council"),
+                ("/press/press_conference/","ecb_press_conference"),("/press/","ecb_other_press"))
+                if u.path.startswith(prefix)),"other_path")
+        else:
+            key="other_path"
+        counts[key]=counts.get(key,0)+1
+    return counts
+
 def select(raw,source,observed):
     m.require(source in RIGHTS,"NEWS_RIGHTS_SCOPE")
     rows,quality=m.rss_rows(raw,source,observed)
@@ -43,8 +70,9 @@ def select(raw,source,observed):
         if row["published_precision"]=="DATE_ONLY":
             m.require(date.fromisoformat(row["published"])<=observed.date(),"NEWS_FUTURE_DATE")
         eligible.append(row)
-    m.require(bool(eligible),"NEWS_NO_ELIGIBLE_FIRST_PARTY_METADATA")
-    return eligible,{"status":"PASS","feed_entries":quality["entries"],
+    return eligible,{"status":"PASS" if eligible else "FAIL",
+                     **({} if eligible else {"reason":"NEWS_NO_ELIGIBLE_FIRST_PARTY_METADATA",
+                                             "link_classes":diagnostic(source,rows)}),"feed_entries":quality["entries"],
                      "eligible_entries":len(eligible),"excluded_entries":len(rows)-len(eligible),
                      "duplicate_entries":quality["duplicate_entries"],
                      "with_source_timestamp":sum(r["published_precision"]=="TIMESTAMP" for r in eligible),

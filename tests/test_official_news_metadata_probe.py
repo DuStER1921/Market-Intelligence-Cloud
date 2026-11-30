@@ -37,8 +37,9 @@ class OfficialMetadataTests(unittest.TestCase):
                     "https://www.federalreserve.gov/newsevents/speech/%2e%2e/x"):
             self.assertFalse(n.allowed_link("FED_SPEECHES",url))
     def test_empty_eligible_fails(self):
-        with self.assertRaisesRegex(n.m.ContractError,"NO_ELIGIBLE"):
-            n.select(fixture("https://example.org/x"),"BEA",NOW)
+        rows,q=n.select(fixture("https://example.org/x"),"BEA",NOW)
+        self.assertEqual((rows,q["status"],q["reason"]),([],"FAIL","NEWS_NO_ELIGIBLE_FIRST_PARTY_METADATA"))
+        self.assertEqual(q["link_classes"],{"other_host":1})
     def test_date_only_future_rejected(self):
         with self.assertRaisesRegex(n.m.ContractError,"FUTURE_DATE"):
             n.select(fixture(URLS["BEA"],published="2026-12-01"),"BEA",NOW)
@@ -66,3 +67,12 @@ class OfficialMetadataTests(unittest.TestCase):
             report=n.run(Mock(),lambda:NOW)
         self.assertEqual((report["status"],report["qualified_sources"]),("NOT_READY",3))
         self.assertEqual(report["providers"]["BEA"]["status"],"BLOCKED")
+
+    def test_ecb_diagnostics_fixed_buckets_only(self):
+        rows,q=n.select(fixture("https://www.ecb.europa.eu/press/key/date/2026/html/example.en.html",
+                                "http://www.ecb.europa.eu/press/pr/date/2026/html/example.en.html",
+                                "https://www.ecb.europa.eu/press/pr/date/2026/html/example%7E1.en.html"),
+                        "ECB",NOW)
+        self.assertEqual(rows,[])
+        self.assertEqual(q["link_classes"],{"ecb_speech":1,"non_https":1,"percent_encoded_path":1})
+        self.assertNotIn("example",json.dumps(q))
