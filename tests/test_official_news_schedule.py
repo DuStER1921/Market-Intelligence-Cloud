@@ -39,3 +39,26 @@ class NewsScheduleTests(unittest.TestCase):
     def test_empty_campaign(self):
         q=n.coverage({})
         self.assertEqual((q["captured_slots"],q["missing_slots"]),(0,672))
+
+    def test_wrong_day_bucket_rejected(self):
+        t=n.slot(datetime(2026,12,1,tzinfo=n.UTC))
+        with self.assertRaisesRegex(ValueError,"SLOT_IDENTITY"):
+            n.coverage({n.START+timedelta(days=1):[t]})
+
+class NewsFinalAuditTests(unittest.TestCase):
+    def test_actual_multiday_journal_and_missing_days(self):
+        from scripts import official_news_storage as s
+        from test_official_news_replay import Durable
+        from unittest.mock import Mock
+        writer=Durable()
+        writer.meta["name"]=s.REAL
+        folder=s.registry(writer,False)
+        for offset in (0,2):
+            when=datetime.combine(n.START+timedelta(days=offset),datetime.min.time(),n.UTC)+timedelta(minutes=1)
+            s.collect(writer,folder,when,lambda:s.fake(when,offset==2))
+        writer.write=Mock(side_effect=AssertionError)
+        q=n.final_audit(writer,datetime(2026,12,8,1,17,tzinfo=n.UTC))
+        self.assertEqual((q["captured_slots"],q["missing_slots"],q["pilot_acceptance"]),(2,670,"INCOMPLETE"))
+        self.assertEqual((q["objects_verified"],q["unique_versions"],q["unique_source_urls"],q["daily_version_sum"]),(3,5,4,8))
+        self.assertEqual(q["writes"],0)
+        writer.write.assert_not_called()

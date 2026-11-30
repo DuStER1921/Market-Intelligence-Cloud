@@ -34,6 +34,9 @@ def gate(now,mode,expected=None):
 
 def coverage(days):
     expected={slot(datetime.combine(START,datetime.min.time(),UTC))+i*STEP for i in range(7*96)}
+    for day,slots in days.items():
+        if not START<=day<END or any(type(v) is not int or datetime.fromtimestamp(v,UTC).date()!=day for v in slots):
+            raise ValueError("NEWS_PILOT_SLOT_IDENTITY")
     observed=[v for slots in days.values() for v in slots]
     if len(observed)!=len(set(observed)) or not set(observed)<=expected:
         raise ValueError("NEWS_PILOT_SLOT_IDENTITY")
@@ -127,6 +130,7 @@ def main():
                 store.check_budget(0)
                 folder=a.folder_identity(store,False)
                 # Validate existing registry; never create an alternate dataset.
+                require(store.lookup(folder,s.p.REGISTRY) is not None,"NEWS_PILOT_MISSING_REGISTRY")
                 require(s.registry(store,False)==folder,"NEWS_PILOT_FOLDER_IDENTITY")
                 current=datetime.now(UTC)
                 gate(current,"collect",expected)
