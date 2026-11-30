@@ -1,0 +1,38 @@
+name: PRIVATE DASHBOARD LIVE CONTRACT
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/dashboard_private_acceptance.py
+      - tests/dashboard_private_contract.mjs
+      - tests/test_dashboard_private_acceptance.py
+      - .github/workflows/dashboard-private-acceptance.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mic-private-storage
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: node --test tests/test_dashboard.mjs
+      - name: Independent actual private report parser contract
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+        run: python -m scripts.dashboard_private_acceptance

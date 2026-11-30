@@ -1252,3 +1252,21 @@ windows separate; price freshness not proven by retrieval timestamp.
 No claim of capital inflows, bridge flow, or actual trades in zero-volume
 intervals. Eight offline tests (397 expected). Provider usage rights still
 unresolved; no real provider calls or retention.
+
+
+## Integrated report and dashboard initial acceptance
+
+Crypto scanner run 46437790159 job 141914348965: 373/373 offline PASS,
+8100 synthetic rows. Stock rotation run 46438218082 job 141915852206:
+381/381 PASS; initial error was calendar sessions_window length semantics,
+fixed with explicit inclusive range and session offset. Both real feeds remain
+blocked pending rights. Real private context run 46438493468 job 141916828160:
+389/389 PASS, 27 macro metrics (20 available), 83 news entries, 40094 bytes,
+private report created, zero provider fetches/raw writes. SHA256
+5bd4fdefb585ce993cb7cab46d94cb3c56129a0a9d40af7fb28885d1f086ae95.
+Viewer run 46438834323 job 141918032540: six Node tests PASS;
+Pages deploy run 46438831505 successful. New independent GET-only report
+reader verifies exact two objects, registry, digest and stable metadata,
+passes actual report through an in-process pipe to the same JS parser used
+by viewer, returns only counts/hash, never logs private input. Three new
+Python tests (400 expected including DEX tests). Live parser contract pending.
