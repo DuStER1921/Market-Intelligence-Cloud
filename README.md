@@ -865,3 +865,28 @@ counts and statuses, no numeric observations, credentials or raw payloads.
 Seven added tests (272 expected). Narrow path-triggered integrated live check
 on main uses the existing BEA secret. No cron, no Drive writes, no dependencies.
 Provider rights and storage/replay acceptance remain separate rollout gates.
+
+
+## P7A original macro integration acceptance (2026-11-30)
+
+Run 46411143461, rerun job 141822447872: 272/272 offline PASS; integrated
+live PASS, 4 providers, 23 native series, 3 derived metrics, 5555 observations
+(BLS 133, Treasury 5236, BEA 181, Fed 5). Initial attempt BEA HTTP 503,
+correctly NOT_READY; one rerun succeeded. No real storage or schedule.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46411143461/job/141822447872
+
+## P7B original macro immutable synthetic storage candidate
+
+Reuse existing private PartitionStore, shared single-writer concurrency,
+quota and SHA-256/readback checks. Dedicated folder p7b_original_macro_synthetic_v1;
+immutable registry plus one sealed gzip snapshot per UTC capture day. Two
+synthetic days, 26 series each, one numeric revision, 25 unchanged periods.
+First observed timestamps reconstructed from immutable snapshots; unchanged
+numeric formatting does not create a revision. Absent observations not filled.
+Same-day replay never fetches or writes. Maximum 32 synthetic vintages and
+10000 rows per snapshot; no overwriting. 13 new offline tests (285 expected).
+Path-triggered private Drive acceptance uses only existing Drive secrets and
+fixed synthetic inputs, no market-provider requests. Production storage and
+cron are deliberately not exposed; source-by-source retention rights and
+owner approval remain required. P6 scope remains the original eight datasets.
+No claim of historical PIT. P7B live storage qualification pending.
