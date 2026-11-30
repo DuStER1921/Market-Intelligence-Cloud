@@ -1182,3 +1182,17 @@ https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-im
 Keep exact-lag unavailable; no interpolation, no prior-month substitution,
 no rewrite of sealed P8 captures. Fed weekly changes require the previous
 Wednesday from an observed capture. No collector change needed.
+
+
+## Crypto scanner offline candidate (2026-11-30)
+
+News bounded scheduler regression 363/363 PASS, run 46434279965, job
+141901951740. Actual cron execution remains pending. Scanner uses 27 fixed
+USDT spot symbols, 300 aligned closed five-minute bars each, common cutoff,
+7-minute maximum age, no future observations. Exact 5m/1h/4h/24h returns,
+BTC-relative percentage-point differences, 4h ranking, breadth, 1h turnover
+share, RVOL against median of preceding 20 nonoverlapping hours, taker buy
+share and signed aggressor turnover, trade count. Undefined ratios are null.
+Not net capital flows or predictions. Ten tests (373 expected); synthetic
+8100 rows only. No real provider calls, storage, or public market values.
+Binance retention/production rights remain unresolved.
