@@ -1,5 +1,8 @@
 """P5A: public macro/news source qualification only; no persistent market data."""
+import argparse
 import csv
+import os
+from zoneinfo import ZoneInfo
 import io
 import json
 import re
@@ -12,7 +15,11 @@ import requests
 
 UTC=timezone.utc
 MAX_BYTES=4_000_000
-FRED="https://fred.stlouisfed.org/graph/fredgraph.csv"
+FRED="https://fred.stlouisfed.org/graph/fredgraph.csv" # legacy diagnostic only
+FRED_API="https://api.stlouisfed.org/fred/series/observations"
+CORE_FEEDS=("FED_MONETARY","FED_SPEECHES","BEA","ECB")
+PROFILES=("core","extended","all")
+FRED_LIMIT=1200
 GDELT="https://api.gdeltproject.org/api/v2/doc/doc"
 # Conservative age limits in calendar days, not publication-delay guarantees.
 SERIES={
@@ -55,8 +62,8 @@ def aware(value):
 
 def fetch(session,url,params=None):
     # Fixed endpoints only; do not dereference article URLs or follow redirects.
-    require(url in {FRED,GDELT,*FEEDS.values()},"UNAPPROVED_ENDPOINT")
-    with session.get(url,params=params,timeout=(5,60 if url==GDELT else 35 if url==FRED else 20),stream=True,
+    require(url in {FRED,FRED_API,GDELT,*FEEDS.values()},"UNAPPROVED_ENDPOINT")
+    with session.get(url,params=params,timeout=(5,60 if url==GDELT else 35 if url in (FRED,FRED_API) else 20),stream=True,
                      allow_redirects=False,headers={"User-Agent":"MarketIntelligenceCloud-Research/1.0"}) as response:
         if response.status_code!=200:
             raise requests.HTTPError("provider HTTP failure",response=response)
@@ -142,6 +149,67 @@ def fred_probe(session,today):
                 and exc.response.status_code in (401,403,429))
     return results,{"requests_attempted":attempts,"planned_requests":len(FRED_GROUPS),
                     "circuit_open":stop,"method":"FREQUENCY_GROUPED_CSV"}
+
+def fred_api_rows(raw,series,asof,start):
+    body=json.loads(raw)
+    require(isinstance(body,dict),"FRED_API_SCHEMA")
+    stamp=asof.isoformat()
+    require(body.get("realtime_start")==stamp and body.get("realtime_end")==stamp,
+            "FRED_API_VINTAGE_MISMATCH")
+    require(body.get("units")=="lin" and body.get("output_type")==1
+            and body.get("sort_order")=="asc" and body.get("order_by")=="observation_date",
+            "FRED_API_TRANSFORM_MISMATCH")
+    rows=body.get("observations")
+    require(isinstance(rows,list) and type(body.get("count")) is int
+            and body["count"]==len(rows) and body.get("offset")==0
+            and 0<len(rows)<=FRED_LIMIT,"FRED_API_INCOMPLETE_RESPONSE")
+    buffer=io.StringIO(newline="")
+    writer=csv.writer(buffer,lineterminator="\n")
+    writer.writerow(("observation_date",series))
+    for row in rows:
+        require(isinstance(row,dict) and isinstance(row.get("date"),str)
+                and isinstance(row.get("value"),str),"FRED_API_ROW_SCHEMA")
+        day=date.fromisoformat(row["date"])
+        require(start<=day<=asof,"FRED_API_OBSERVATION_RANGE")
+        first=date.fromisoformat(row["realtime_start"])
+        last=date.fromisoformat(row["realtime_end"])
+        require(first<=asof<=last,"FRED_API_ROW_VINTAGE")
+        writer.writerow((row["date"],row["value"]))
+    _,q=fred_rows(buffer.getvalue().encode(),series,asof)
+    q.update(vintage="AS_OF_DATE_NOT_INTRADAY_POINT_IN_TIME",
+             vintage_date=stamp,provider="FRED_API_V1")
+    return q
+
+def fred_api_probe(session,asof,key):
+    health={"method":"FRED_API_V1","requests_attempted":0,
+            "planned_requests":len(SERIES),"circuit_open":False}
+    if not isinstance(key,str) or re.fullmatch(r"[a-z0-9]{32}",key) is None:
+        reason="FRED_API_KEY_REQUIRED" if not key else "FRED_API_KEY_FORMAT"
+        return {s:{"status":"BLOCKED","reason":reason} for s in SERIES},health
+    start=asof-timedelta(days=1100);results={};failures=0
+    for series in SERIES:
+        if health["circuit_open"]:
+            results[series]={"status":"BLOCKED","reason":"FRED_API_CIRCUIT_OPEN"}
+            continue
+        health["requests_attempted"]+=1
+        try:
+            raw=fetch(session,FRED_API,{"series_id":series,"api_key":key,"file_type":"json",
+                "observation_start":start.isoformat(),"observation_end":asof.isoformat(),
+                "realtime_start":asof.isoformat(),"realtime_end":asof.isoformat(),
+                "units":"lin","output_type":1,"sort_order":"asc","limit":FRED_LIMIT,"offset":0})
+            results[series]=fred_api_rows(raw,series,asof,start)
+            failures=0
+        except Exception as exc:
+            results[series]=guarded(lambda: (_ for _ in ()).throw(exc))
+            http=results[series].get("http_status")
+            if isinstance(exc,(requests.Timeout,requests.ConnectionError)) or http in (500,502,503,504):
+                failures+=1
+            else:
+                failures=0
+            # 400 may be an invalid key or request; preserve failure, stop the batch
+            # rather than submit the same broken credentials/contract repeatedly.
+            health["circuit_open"]=failures>=2 or http in (400,401,403,429)
+    return results,health
 
 def source_url(value):
     require(isinstance(value,str) and 1<=len(value)<=4096 and not any(c.isspace() for c in value),"NEWS_URL")
@@ -262,34 +330,59 @@ def guarded(fn):
             result["http_status"]=exc.response.status_code
         return result
 
-def probe():
-    report={"mode":"source_probe","macro":{},"official_news":{},"geopolitics":{},
-            "alfred":"PENDING_API_KEY_AND_VINTAGE_QUALIFICATION","consensus":"NOT_AVAILABLE",
+def gate(results):
+    return {"qualified":sum(v["status"]=="PASS" for v in results),
+            "expected":len(results),
+            "status":"PASS" if all(v["status"]=="PASS" for v in results) else
+                     "NOT_RUN" if all(v["status"]=="NOT_RUN" for v in results) else "NOT_QUALIFIED"}
+
+def probe(profile="core"):
+    require(profile in PROFILES,"INVALID_PROFILE")
+    report={"mode":"source_probe","profile":profile,
+            "macro":{s:{"status":"NOT_RUN"} for s in SERIES},
+            "official_news":{s:{"status":"NOT_RUN"} for s in FEEDS},
+            "geopolitics":{"GDELT_DOC":{"status":"NOT_RUN"}},
+            "alfred":"HISTORICAL_VINTAGE_QUALIFICATION_PENDING","consensus":"NOT_AVAILABLE",
             "production_schedule":"NOT_ENABLED","market_data_written":False}
     with requests.Session() as session:
-        report["macro"],report["fred_request_health"]=fred_probe(session,now_utc().date())
-        for source,url in FEEDS.items():
+        if profile in ("core","all"):
+            asof=now_utc().astimezone(ZoneInfo("America/Chicago")).date()
+            report["macro"],report["fred_request_health"]=fred_api_probe(session,asof,os.environ.get("FRED_API_KEY","").strip())
+        sources=CORE_FEEDS if profile=="core" else ("BLS",) if profile=="extended" else tuple(FEEDS)
+        for source in sources:
             def check():
-                raw=fetch(session,url)
+                raw=fetch(session,FEEDS[source])
                 _,quality=rss_rows(raw,source,now_utc())
                 return quality
             result=guarded(check)
             if result.get("http_status") in (401,403,429):
                 result.update(status="BLOCKED",reason="PROVIDER_ACCESS_REFUSED")
             report["official_news"][source]=result
-        def check_gdelt():
-            raw=fetch(session,GDELT,{"query":QUERY,"mode":"artlist","format":"json",
-                       "timespan":"24h","maxrecords":GDELT_LIMIT,"sort":"datedesc"})
-            _,quality=gdelt_rows(raw,now_utc())
-            return quality
-        report["geopolitics"]["GDELT_DOC"]=guarded(check_gdelt)
-    groups=[report["macro"],report["official_news"],report["geopolitics"]]
-    report["qualified_sources"]=sum(r["status"]=="PASS" for g in groups for r in g.values())
-    report["expected_sources"]=sum(len(g) for g in groups)
-    report["status"]="PASS" if report["qualified_sources"]==report["expected_sources"] else "FAIL"
+        if profile in ("extended","all"):
+            def check_gdelt():
+                raw=fetch(session,GDELT,{"query":QUERY,"mode":"artlist","format":"json",
+                           "timespan":"24h","maxrecords":GDELT_LIMIT,"sort":"datedesc"})
+                _,quality=gdelt_rows(raw,now_utc())
+                return quality
+            result=guarded(check_gdelt)
+            if result.get("http_status") in (401,403,429):
+                result.update(status="BLOCKED",reason="PROVIDER_ACCESS_REFUSED")
+            report["geopolitics"]["GDELT_DOC"]=result
+    core=[*report["macro"].values(),*(report["official_news"][s] for s in CORE_FEEDS)]
+    extended=[report["official_news"]["BLS"],report["geopolitics"]["GDELT_DOC"]]
+    report["core_gate"]=gate(core)
+    report["extended_gate"]=gate(extended)
+    report["full_gate"]=gate(core+extended)
+    report["qualified_sources"]=report["full_gate"]["qualified"]
+    report["expected_sources"]=report["full_gate"]["expected"]
+    selected={"core":core,"extended":extended,"all":core+extended}[profile]
+    report["selected_gate"]=gate(selected)
+    report["status"]="PASS" if report["selected_gate"]["status"]=="PASS" else "FAIL"
     return report
 
 if __name__=="__main__":
-    result=probe()
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--profile",choices=PROFILES,default="core")
+    result=probe(parser.parse_args().profile)
     print(json.dumps(result,indent=2,allow_nan=False))
     raise SystemExit(0 if result["status"]=="PASS" else 1)

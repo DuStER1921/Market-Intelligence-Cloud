@@ -2,7 +2,7 @@
 import json
 import unittest
 from datetime import datetime, date, timezone
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from scripts import macro_news_probe as m
 
 NOW=datetime(2026,11,29,20,0,tzinfo=timezone.utc)
@@ -125,6 +125,97 @@ class MacroNewsTests(unittest.TestCase):
         raw=b'<rss><channel><item><title>Release</title><guid isPermaLink="false">https://www.bea.gov/news/test</guid></item></channel></rss>'
         with self.assertRaisesRegex(m.ContractError,"NEWS_LINK_MISSING"):
             m.rss_rows(raw,"BEA",NOW)
+
+    def api_body(self):
+        stamp=TODAY.isoformat()
+        return {"realtime_start":stamp,"realtime_end":stamp,"units":"lin",
+                "output_type":1,"sort_order":"asc","order_by":"observation_date",
+                "offset":0,"count":2,"observations":[
+                    {"date":"2026-11-25","value":"4.2","realtime_start":stamp,"realtime_end":stamp},
+                    {"date":"2026-11-27","value":"4.3","realtime_start":stamp,"realtime_end":stamp}]}
+
+    def test_fred_api_native_vintage(self):
+        q=m.fred_api_rows(json.dumps(self.api_body()).encode(),"DGS10",TODAY,date(2025,1,1))
+        self.assertEqual((q["observations"],q["vintage"],q["vintage_date"]),
+                         (2,"AS_OF_DATE_NOT_INTRADAY_POINT_IN_TIME",TODAY.isoformat()))
+
+    def test_fred_api_rejects_truncated_or_transformed(self):
+        for key,value in (("count",3),("units","pch"),("offset",1),("realtime_start","2020-01-01")):
+            b=self.api_body();b[key]=value
+            with self.assertRaises(m.ContractError):
+                m.fred_api_rows(json.dumps(b).encode(),"DGS10",TODAY,date(2025,1,1))
+
+    def test_fred_api_rejects_wrong_row_vintage(self):
+        b=self.api_body();b["observations"][0]["realtime_end"]="2020-01-01"
+        with self.assertRaisesRegex(m.ContractError,"FRED_API_ROW_VINTAGE"):
+            m.fred_api_rows(json.dumps(b).encode(),"DGS10",TODAY,date(2025,1,1))
+
+    def test_missing_key_no_network(self):
+        with patch.object(m,"fetch") as fetch:
+            q,h=m.fred_api_probe(Mock(),TODAY,"")
+        fetch.assert_not_called()
+        self.assertEqual(h["requests_attempted"],0)
+        self.assertEqual(len(q),18)
+        self.assertTrue(all(v["reason"]=="FRED_API_KEY_REQUIRED" for v in q.values()))
+
+    def test_fred_api_uses_official_host_only(self):
+        with patch.object(m,"fetch",return_value=json.dumps(self.api_body()).encode()) as fetch:
+            q,h=m.fred_api_probe(Mock(),TODAY,"a"*32)
+        self.assertEqual(h["requests_attempted"],18)
+        self.assertTrue(all(v["status"]=="PASS" for v in q.values()))
+        for call in fetch.call_args_list:
+            self.assertEqual(call.args[1],m.FRED_API)
+            self.assertEqual(call.args[2]["realtime_start"],TODAY.isoformat())
+            self.assertNotIn("frequency",call.args[2])
+
+    def test_fred_api_transport_circuit(self):
+        import requests
+        with patch.object(m,"fetch",side_effect=requests.ReadTimeout) as fetch:
+            q,h=m.fred_api_probe(Mock(),TODAY,"a"*32)
+        self.assertEqual(fetch.call_count,2)
+        self.assertTrue(h["circuit_open"])
+        self.assertEqual(q["GDPC1"]["status"],"BLOCKED")
+
+    def test_fred_api_refusal_no_retries_or_secret(self):
+        import requests
+        error=requests.HTTPError("key=a-secret",response=Mock(status_code=403))
+        with patch.object(m,"fetch",side_effect=error) as fetch:
+            q,h=m.fred_api_probe(Mock(),TODAY,"a"*32)
+        self.assertEqual(fetch.call_count,1)
+        self.assertTrue(h["circuit_open"])
+        self.assertNotIn("secret",json.dumps(q))
+
+    def test_core_profile_does_not_fake_full_pass(self):
+        with patch.object(m,"fred_api_probe",return_value=({s:{"status":"PASS"} for s in m.SERIES},{})), \
+             patch.object(m,"fetch",return_value=b"") as fetch, \
+             patch.object(m,"rss_rows",return_value=([],{"status":"PASS"})):
+            r=m.probe("core")
+        self.assertEqual(fetch.call_count,4)
+        self.assertEqual(r["core_gate"],{"qualified":22,"expected":22,"status":"PASS"})
+        self.assertEqual(r["extended_gate"]["status"],"NOT_RUN")
+        self.assertEqual(r["full_gate"]["status"],"NOT_QUALIFIED")
+        self.assertEqual(r["status"],"PASS")
+
+    def test_extended_failure_does_not_call_core(self):
+        import requests
+        error=requests.HTTPError("refusal",response=Mock(status_code=403))
+        with patch.object(m,"fred_api_probe") as fred,patch.object(m,"fetch",side_effect=error) as fetch:
+            r=m.probe("extended")
+        fred.assert_not_called()
+        self.assertEqual(fetch.call_count,2)
+        self.assertEqual(r["core_gate"]["status"],"NOT_RUN")
+        self.assertEqual(r["status"],"FAIL")
+        self.assertEqual(r["official_news"]["BLS"]["status"],"BLOCKED")
+
+    def test_all_requires_every_source(self):
+        with patch.object(m,"fred_api_probe",return_value=({s:{"status":"PASS"} for s in m.SERIES},{})), \
+             patch.object(m,"fetch",return_value=b""), \
+             patch.object(m,"rss_rows",return_value=([],{"status":"PASS"})), \
+             patch.object(m,"gdelt_rows",side_effect=m.ContractError("GDELT_SCHEMA")):
+            r=m.probe("all")
+        self.assertEqual(r["core_gate"]["status"],"PASS")
+        self.assertEqual(r["full_gate"]["qualified"],23)
+        self.assertEqual(r["status"],"FAIL")
 
     def test_guarded_does_not_expose_payload(self):
         result=m.guarded(lambda: (_ for _ in ()).throw(ValueError("secret provider payload")))

@@ -487,3 +487,38 @@ still requires all 24 source/series checks; six new tests (167 expected).
 If FRED remains unavailable, qualify the documented keyed FRED/ALFRED
 API separately; never expose key. No production schedule.
 Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46350275104/job/141621972369
+
+
+### P5A recovery: official keyed API and independent gates (2026-11-30)
+
+Run 46380198118: 167/167 offline tests; FRED graph CSV timed out
+again (two requests, circuit opened), GDELT timed out, BLS HTTP 403.
+BEA now PASS (50 timestamped entries), Fed monetary/speeches and ECB
+PASS (15 each). Evidence:
+https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46380198118/job/141717205803
+
+Do not keep retrying the graph CSV endpoint: the active core path uses
+the documented FRED API v1 at api.stlouisfed.org/fred/series/observations,
+with a dedicated free account API key, stored only as Actions secret
+FRED_API_KEY. No key or invalid format -> BLOCKED, no HTTP requests.
+The previous CSV helpers remain only for offline regression/legacy
+diagnostics, not active qualification. Eighteen bounded native-frequency
+requests, explicit date vintage (America/Chicago date), no transform,
+no pagination truncation, no interpolation, bounded circuit breaker,
+no fallback to graph CSV. A dated vintage is not intraday PIT evidence.
+Full historical ALFRED revision qualification remains separate.
+No key or raw provider response printed or uploaded.
+
+Manual profile core: 18 FRED series + four previously successful RSS
+feeds (22 required); extended: BLS + GDELT (two required); all: all 24
+required. Each run explicitly reports selected_gate, core_gate,
+extended_gate and full_gate; untested sources NOT_RUN and excluded from
+PASS counts. Core PASS never implies 24/24 or full P5A acceptance. This
+is an explicit scoped recovery decision to avoid repeat calls to known
+unavailable optional news endpoints. BLS remains blocked until authorized
+access works; GDELT still unqualified, not a replacement for official news.
+No geopol event coverage claim from the core profile. No automatic
+schedule, no persistent market data, no modifications to P1-P4.
+Ten new offline tests (177 expected). Source qualification pending.
+Create key: https://fred.stlouisfed.org/docs/api/api_key.html
+API: https://fred.stlouisfed.org/docs/api/fred/series_observations.html

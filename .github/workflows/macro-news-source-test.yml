@@ -8,6 +8,16 @@ on:
       - .github/workflows/macro-news-source-test.yml
       - requirements.txt
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Core (FRED + four official RSS), extended (BLS/GDELT), or all
+        type: choice
+        required: true
+        default: core
+        options:
+          - core
+          - extended
+          - all
 permissions:
   contents: read
 concurrency:
@@ -32,10 +42,13 @@ jobs:
           python -m unittest discover -s tests -v
       - name: Macro and news source qualification without storage
         if: github.event_name == 'workflow_dispatch'
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          PROBE_PROFILE: ${{ inputs.profile }}
         shell: bash
         run: |
           set -o pipefail
-          python -m scripts.macro_news_probe | tee macro-news-quality.json
+          python -m scripts.macro_news_probe --profile "$PROBE_PROFILE" | tee macro-news-quality.json
       - name: Upload sanitized quality report only
         if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
