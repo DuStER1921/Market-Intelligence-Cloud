@@ -789,3 +789,41 @@ Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/4
 Metadata references: https://apps.bea.gov/iTable/?1903=58&1921=survey&isuri=1&reqid=19&step=3
 https://www.factiq.com/catalog/bea/nipa?page=2
 Actual live BEA qualification remains required.
+
+
+## P7A BEA NIPA acceptance (2026-11-30)
+
+Run 46405382319, job 141802248564, commit edec89fe6cc970e4d9c6339f85699d709cf71af2:
+251/251 tests PASS (5.962 s), live BEA 6/6 PASS. A191RX T10106 line 1:
+11 quarterly observations, 2024-Q1 through 2026-Q3. DPCERG, DPCCRG,
+A065RC, DPCERC and A067RX: 34 monthly observations each, January 2024
+through October 2026. All six: zero explicit missing and zero missing periods
+within observed bounds. Chained/current dollar levels multiplier 6, Fisher
+price index multiplier 0. Credential accepted without logging it.
+Latest observed revisions only; period-start labels are not publication times.
+No real storage, no schedule and no reactivation of FRED. Qualification is
+not production rollout approval.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46405382319/job/141802248564
+
+## P7A next: Federal Reserve Board source selection
+
+Avoid deprecated DDP package interfaces. Board confirms historical XML will
+remain available directly from release pages; H.4.1 ZIP was listed at roughly
+121.5 MB on 2026-11-30, so avoid repeated full-archive pulls for weekly updates.
+Prefer a bounded qualification of the original current H.4.1 HTML release,
+with explicit release date, Wednesday observation date, table identity and
+USD-million units. Distinguish Wednesday stock levels from weekly averages.
+Candidate concepts: consolidated total assets (table 5), reserve balances,
+Treasury General Account, reverse repurchase agreements and securities held
+outright. Total reverse repos are not domestic ON RRP; no equivalence claim.
+Historical XML is a separate optional backfill path requiring schema, size,
+rights and point-in-time review. NY Fed reference rates are a separate provider
+with separate terms. Board disclaimer states Board information generally is
+public domain unless otherwise indicated; scope review remains required.
+No Fed qualification implemented or executed yet.
+Sources:
+https://www.federalreserve.gov/data/ddp-retirement-frequently-asked-questions.htm
+https://www.federalreserve.gov/releases/h41/
+https://www.federalreserve.gov/releases/h41/current/
+https://www.federalreserve.gov/disclaimer.htm
+https://markets.newyorkfed.org/static/docs/markets-api.html
