@@ -635,3 +635,31 @@ No cron, no real market collection or production permission changes.
 P6B separate replay/restart and production readiness review follows
 actual P6A acceptance. BLS/GDELT, broader ALFRED coverage and provider
 rights remain separate open gates.
+
+
+## P6A independent audit acceptance (2026-11-30)
+
+Run 46391889496: 209/209 offline tests PASS (3.977s), eight datasets,
+eight registries, 14 partitions, 22 objects, 45,771 compressed bytes.
+All expected row counts and intentional missing slots verified.
+Writes=0. Manifest SHA256:
+594b7fa9ac727df4f4a7ec73777822a18c9c93e16c7ac5e24209f2381c18da66
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46391889496/job/141756117714
+
+## P6B durable restart replay candidate
+
+Use P6A's exact manifest digest as fixed acceptance anchor, not a
+moving baseline. In a separate GitHub job, audit all existing synthetic
+objects, reconstruct all eight collectors from their durable partitions
+at the accepted cutoff, forbid provider fetch callbacks and writes,
+audit again, and require an identical manifest. Drive transport
+is GET-only after OAuth token acquisition. No new datasets, secrets,
+dependencies or production writes. Seven new offline tests (216
+expected), including ambiguous create recovery in a new in-memory
+store for macro and chain data. These are simulated write failures,
+not real cloud process-kill evidence. Fresh-job replay tests durable
+restart behavior, not continuous production availability.
+Manual workflow .github/workflows/restart-replay-p6b.yml.
+Production rollout remains gated on provider rights, owner approval,
+schedule/coverage review and a bounded real-data pilot. BLS/GDELT
+remain unqualified; ALFRED representative sample only.

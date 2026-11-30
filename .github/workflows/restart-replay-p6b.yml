@@ -1,0 +1,49 @@
+name: P6B DURABLE RESTART REPLAY
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/restart_replay.py
+      - tests/test_restart_replay.py
+      - .github/workflows/restart-replay-p6b.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mic-private-storage
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install existing dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Offline safety tests
+        run: |
+          python -m compileall -q scripts tests
+          python -m unittest discover -s tests -v
+      - name: Durable restart replay without writes or provider fetches
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DRIVE_OAUTH_JSON: ${{ secrets.DRIVE_OAUTH_JSON }}
+          DRIVE_PROJECT_FOLDER_ID: ${{ secrets.DRIVE_PROJECT_FOLDER_ID }}
+          DRIVE_STORAGE_FOLDER_ID: ${{ secrets.DRIVE_STORAGE_FOLDER_ID }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m scripts.restart_replay | tee p6b-quality.json
+      - name: Upload sanitized replay report only
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: p6b-quality
+          path: p6b-quality.json
+          if-no-files-found: ignore
+          retention-days: 7
