@@ -6,7 +6,15 @@ Cloud-based quantitative research, market data collection, sector rotation and c
 Independent, cloud-only market research. This public repository contains code only.
 Do not add API keys, private records, licensed raw market data or private research outputs.
 No local or self-hosted runners, no trading or orders, no access to unrelated repositories,
-and no automatic writes to Google Drive or ChatGPT Space at this stage.
+and no writes outside the dedicated private app-owned Drive storage. Only explicitly approved source pilots and validated derived reports may write there.
+
+## Current operational status — 2026-11-30
+
+- **Private macro and official news:** initial real capture + independent replay PASS. Fixed pilots: macro 2026-11-30–12-06 UTC; official news 2026-12-01–12-07 UTC. Scheduled execution and final coverage are not yet proven.
+- **Private context and viewer:** real report created and independently validated against browser parser. 27 macro metrics (20 available at first report), 83 news entries. [Private viewer](https://duster1921.github.io/Market-Intelligence-Cloud/dashboard.html). Open the owner-only latest.json in the app-owned market_context_private_v1 folder using the viewer's local file input. Refresh via PRIVATE MARKET CONTEXT manual workflow; no report-refresh cron yet.
+- **Crypto, stock and DEX analytics:** offline implementation and tests PASS. Live analytics, archive rights, production capture and scheduled refresh remain blocked. No substitution of synthetic data for actual market values.
+- **Final verified code baseline:** 400/400 Python + 6/6 Node tests; independent actual private report contract PASS. [Evidence](https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46439363981/job/141919915753).
+- No paid services, new credentials or execution of trades. Historical sections below are chronological records, not the current operational state.
 
 ## Phase A — Daily data feed acceptance
 
@@ -1270,3 +1278,49 @@ reader verifies exact two objects, registry, digest and stable metadata,
 passes actual report through an in-process pipe to the same JS parser used
 by viewer, returns only counts/hash, never logs private input. Three new
 Python tests (400 expected including DEX tests). Live parser contract pending.
+
+
+## Final integrated engineering acceptance (2026-11-30)
+
+DEX context run 46439160448 job 141919189797: 397/397 offline tests PASS,
+3 chains, 3 fixed pools, 279 synthetic chain observations, 144 synthetic
+pool bars, 3 snapshots. No actual market storage or provider fetches.
+Dashboard contract run 46439363981 job 141919915753: 400/400 Python and
+6/6 Node PASS; independent GET-only actual report parser PASS, 27 macro
+metrics, 83 official news entries, 40094 bytes, zero writes/fetches.
+Report digest identical to original creation:
+5bd4fdefb585ce993cb7cab46d94cb3c56129a0a9d40af7fb28885d1f086ae95
+Viewer deployed in run 46438831505; this qualifies parser and deployment,
+not a full real-browser UI/visual E2E test. It is a local-file viewer, not
+an authenticated web data service. No additional automatic collection
+or report-refresh schedule added during these existing pilots.
+
+## Remaining provider rights and scope (2026-11-30)
+
+- Binance historical Vision license and public REST access are not treated
+  as interchangeable. Official REST documentation directs public requests
+  to data-api.binance.vision; the contributor response in issue 502
+  conflicts with that description. Obtain written clarification from
+  legal@binance.com and data.license@binance.com for exact private cloud
+  retention and intended use. https://github.com/binance/binance-public-data/issues/502
+- Alpaca personal/non-commercial terms and applicable SIP subscriber
+  conditions do not clearly settle private cloud archive and automated
+  analytics scope for this account. No activation based solely on access.
+  https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf
+- GeckoTerminal website terms distinguish API-specific permissions;
+  DeFiLlama/DexScreener source-specific retention scope remains unresolved.
+  https://www.geckoterminal.com/terms-conditions
+- Coinbase alternative excludes certain AI/automated-system development
+  uses and third-party redistribution; no assumption of unrestricted use.
+  https://www.coinbase.com/legal/market_data
+- Coin Metrics Community is a candidate for noncommercial reference-rate
+  context, not equivalent to trade-volume/taker data. Current Talos docs
+  describe limited granular history (seven points), older reference-rate
+  docs describe 24 hours, so exact current access and governing scope need
+  verification before retention. No new provider added or requested here.
+  https://kb.talostrading.com/coinmetrics/packages/coin-metrics-community-data
+  https://github.com/coinmetrics/data/blob/master/LICENSE
+
+No claim of validated trading edge, complete market coverage, or cross-asset
+risk-regime model. Remaining live activation requires confirmed source rights
+and successful bounded pilots; no fabricated or silently substituted values.
