@@ -51,7 +51,7 @@ def rows(table):
             for row in table.xpath(".//tr")
             if row.xpath("ancestor::table[1]")[0] == table]
 
-def parse(raw, today):
+def parse(raw, today, *, capture=None):
     require(len(raw) <= MAX_BYTES, "FED_RESPONSE_CAP")
     root = html.fromstring(raw, parser=html.HTMLParser(no_network=True, recover=True))
     page = norm(" ".join(root.itertext()))
@@ -100,6 +100,8 @@ def parse(raw, today):
     require(values["total_assets"] > 0 and values["securities_held_outright"] > 0 and
             values["securities_held_outright"] <= values["total_assets"], "FED_ASSET_LEVEL")
     observed = observation_dates.pop()
+    if capture is not None:
+        capture.update({key: {observed: value} for key, value in values.items()})
     return {"status": "PASS", "source": "FED_BOARD_H41_CURRENT_HTML",
             "qualified_series": len(values), "observation_date": observed.isoformat(),
             "release_date": released.isoformat(), "release_age_days": (today-released).days,
@@ -110,7 +112,7 @@ def parse(raw, today):
             "reverse_repo_scope": "TOTAL_NOT_DOMESTIC_ON_RRP",
             "vintage": "CURRENT_RELEASE_ONLY_NOT_HISTORICAL_PIT"}
 
-def probe(session, today):
+def probe(session, today, *, capture=None):
     with session.get(URL, timeout=(5, 35), stream=True, allow_redirects=False,
                      headers={"User-Agent": "MarketIntelligenceCloud-Research/1.0"}) as response:
         if response.status_code != 200:
@@ -119,7 +121,7 @@ def probe(session, today):
         for chunk in response.iter_content(chunk_size=65536):
             require(len(raw)+len(chunk) <= MAX_BYTES, "FED_RESPONSE_CAP")
             raw.extend(chunk)
-    return parse(bytes(raw), today)
+    return parse(bytes(raw), today, capture=capture)
 
 def main():
     report = {"mode": "original_source_probe", "status": "FAIL",

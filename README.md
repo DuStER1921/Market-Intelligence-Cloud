@@ -842,3 +842,26 @@ One current release, not historical coverage or historical PIT proof.
 12 offline tests added (263 expected). Narrow path-triggered CI runs the
 bounded live probe after offline regression; no cron, no secrets, no Drive
 writes. Live acceptance pending. Source: https://www.federalreserve.gov/releases/h41/current/
+
+
+## P7A Fed H.4.1 acceptance (2026-11-30)
+
+Run 46408491538, job 141812924621: 265/265 offline tests PASS, five Fed
+Wednesday-level series PASS; three shared cross-table checks PASS. Observation
+2026-11-25; release 2026-11-27; USD millions; one release only. HTML recovery
+handles real-world markup while semantic guards remain enforced. No storage.
+Evidence: https://github.com/DuStER1921/Market-Intelligence-Cloud/actions/runs/46408491538/job/141812924621
+
+## P7A original macro integration candidate
+
+23 native series and three derived Treasury spreads, four original providers.
+Optional in-memory capture from the same accepted parsers, not a second parser.
+Strict native registry, frequency, units, exact decimal strings, period dates,
+observation timestamps, Fed release date only, and explicit latest/current
+vintage. Never claim historical availability from a period-start date. Missing
+values are omitted, not filled. A failed provider yields no complete snapshot;
+other providers still report their individual status. Public output is only
+counts and statuses, no numeric observations, credentials or raw payloads.
+Seven added tests (272 expected). Narrow path-triggered integrated live check
+on main uses the existing BEA secret. No cron, no Drive writes, no dependencies.
+Provider rights and storage/replay acceptance remain separate rollout gates.

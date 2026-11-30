@@ -30,7 +30,7 @@ def period(label, frequency, startyear, today):
     require(day <= today, "BEA_FUTURE")
     return day
 
-def parse(raw, table, today, startyear):
+def parse(raw, table, today, startyear, *, capture=None):
     body = json.loads(raw)["BEAAPI"]
     require(isinstance(body, dict), "BEA_BODY")
     results = body.get("Results")
@@ -89,24 +89,29 @@ def parse(raw, table, today, startyear):
                         "unavailable_periods_between_first_last": expected-len(valid),
                         "first_observation": first.isoformat(), "last_observation": last.isoformat(),
                         "age_days": (today-last).days}
+    if capture is not None:
+        capture.update({code: {day: value for day, value in rows.items() if value is not None}
+                        for code, rows in selected.items()})
     return report
 
-def probe(session, today, key):
+def probe(session, today, key, *, capture=None):
     if not isinstance(key, str) or not re.fullmatch(
             r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", key):
         return {"status": "BLOCKED", "reason": "BEA_API_KEY_MISSING_OR_INVALID"}
     startyear = today.year-2
-    series = {}
+    series = {}; captured = {}
     for table, (freq, _) in TABLES.items():
         try:
-            series.update(fetch_table(session, today, key, startyear, table, freq))
+            series.update(fetch_table(session, today, key, startyear, table, freq, capture=captured))
         except (requests.RequestException, ContractError, ValueError, KeyError, TypeError) as exc:
             exc.bea_table = table
             raise
+    if capture is not None:
+        capture.update(captured)
     return {"status": "PASS", "source": "BEA_NIPA_API", "qualified_series": len(series),
             "series": series, "vintage": "LATEST_OBSERVED_NOT_HISTORICAL_PIT"}
 
-def fetch_table(session, today, key, startyear, table, freq):
+def fetch_table(session, today, key, startyear, table, freq, *, capture=None):
     with session.get(URL, params={"UserID": key, "method": "GetData", "DataSetName": "NIPA",
                     "TableName": table, "Frequency": freq,
                     "Year": ",".join(map(str, range(startyear, today.year+1))),
@@ -118,7 +123,7 @@ def fetch_table(session, today, key, startyear, table, freq):
         for chunk in response.iter_content(chunk_size=65536):
             require(len(raw)+len(chunk) <= MAX_BYTES, "BEA_RESPONSE_CAP")
             raw.extend(chunk)
-    return parse(bytes(raw), table, today, startyear)
+    return parse(bytes(raw), table, today, startyear, capture=capture)
 
 def main():
     report = {"mode": "original_source_probe", "status": "FAIL",

@@ -18,12 +18,12 @@ def require(ok,reason):
     if not ok:
         raise ContractError(reason)
 
-def parse(raw,today,startyear):
+def parse(raw,today,startyear,*,capture=None):
     body=json.loads(raw)
     require(isinstance(body,dict) and body.get("status")=="REQUEST_SUCCEEDED","BLS_REQUEST_STATUS")
     items=body.get("Results",{}).get("series")
     require(isinstance(items,list) and len(items)==len(SERIES),"BLS_SERIES_COVERAGE")
-    result={}
+    result={}; captured={}
     for item in items:
         name=item.get("seriesID")
         require(name in SERIES and name not in result,"BLS_SERIES_IDENTITY")
@@ -54,14 +54,17 @@ def parse(raw,today,startyear):
         last=max(values);first=min(values)
         require((today-last).days<=75,"BLS_STALE")
         expected_months=(last.year-first.year)*12+last.month-first.month+1
+        captured[name]={day:Decimal(value) for day,value in values.items()}
         result[name]={"status":"PASS","concept_reference":SERIES[name],"observations":len(values),
                       "explicit_missing":missing,"unavailable_months_between_first_last":expected_months-len(values),
                       "annual_averages_excluded":annual,"first_observation":first.isoformat(),
                       "last_observation":last.isoformat(),"age_days":(today-last).days}
     require(set(result)==set(SERIES),"BLS_SERIES_COVERAGE")
+    if capture is not None:
+        capture.update(captured)
     return result
 
-def probe(session,today):
+def probe(session,today,*,capture=None):
     startyear=today.year-2
     payload={"seriesid":list(SERIES),"startyear":str(startyear),"endyear":str(today.year)}
     # One documented public API request, no retries, alternate hosts or RSS fallback.
@@ -75,7 +78,7 @@ def probe(session,today):
             require(size<=MAX_BYTES,"BLS_RESPONSE_CAP")
             chunks.append(chunk)
     return {"status":"PASS","source":"BLS_PUBLIC_API_V1","qualified_series":4,
-            "series":parse(b"".join(chunks),today,startyear),
+            "series":parse(b"".join(chunks),today,startyear,capture=capture),
             "vintage":"LATEST_OBSERVED_NOT_HISTORICAL_PIT","market_data_written":False}
 
 def main():

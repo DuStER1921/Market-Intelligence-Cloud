@@ -108,9 +108,9 @@ def spreads(nominal, real):
             for name, (a, b) in SPREADS.items()}
 
 
-def probe(session, today):
+def probe(session, today, *, capture=None):
     # Previous and current calendar year ensure January/holiday continuity.
-    datasets, series = {}, {}
+    datasets, series, captured = {}, {}, {}
     for kind, (_, _, fields) in SOURCES.items():
         rows = {}
         for year in (today.year - 1, today.year):
@@ -118,10 +118,15 @@ def probe(session, today):
         datasets[kind] = rows
         for field in fields:
             valid = {day: row[field] for day, row in rows.items() if row[field] is not None}
+            captured[field] = valid
             series[field] = {**summarize(valid, today), "status": "PASS",
                              "explicit_missing": len(rows)-len(valid), "unit": "percent"}
+    spread_values = spreads(datasets["nominal"], datasets["real"])
     derived = {name: {**summarize(values, today), "unit": "percentage_points"}
-               for name, values in spreads(datasets["nominal"], datasets["real"]).items()}
+               for name, values in spread_values.items()}
+    if capture is not None:
+        capture.update(captured)
+        capture.update(spread_values)
     return {"status": "PASS", "source": "US_TREASURY_OFFICIAL_XML",
             "qualified_series": len(series), "series": series,
             "derived": derived,
