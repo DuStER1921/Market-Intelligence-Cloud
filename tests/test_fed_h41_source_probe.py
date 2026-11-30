@@ -92,3 +92,13 @@ class FedTests(unittest.TestCase):
         response.iter_content.return_value = [fixture()]
         self.assertEqual(f.probe(session, TODAY)["status"], "PASS")
         self.assertEqual(session.get.call_count, 1)
+
+    def test_html_recovery_keeps_semantic_guards(self):
+        raw = fixture().replace(b"<h1>", b"</div><h1>", 1)
+        self.assertEqual(f.parse(raw, TODAY)["status"], "PASS")
+        with self.assertRaisesRegex(f.ContractError, "CROSS_TABLE"):
+            f.parse(raw.replace(b"<td>5,200</td><td>1</td>", b"<td>5,201</td><td>1</td>"), TODAY)
+
+    def test_official_treasury_label_variant(self):
+        raw = fixture().replace(b"U.S. Treasury, General Account", b"Treasury, General Account")
+        self.assertEqual(f.parse(raw, TODAY)["qualified_series"], 5)

@@ -14,12 +14,14 @@ TABLE1 = {
     "securities held outright": "securities_held_outright",
     "reverse repurchase agreements": "reverse_repo_total",
     "u.s. treasury, general account": "treasury_general_account",
+    "treasury, general account": "treasury_general_account",
     "reserve balances with federal reserve banks": "reserve_balances",
 }
 TABLE5 = {
     "securities held outright": "securities_held_outright",
     "reverse repurchase agreements": "reverse_repo_total",
     "u.s. treasury, general account": "treasury_general_account",
+    "treasury, general account": "treasury_general_account",
     "total assets": "total_assets",
 }
 
@@ -51,7 +53,7 @@ def rows(table):
 
 def parse(raw, today):
     require(len(raw) <= MAX_BYTES, "FED_RESPONSE_CAP")
-    root = html.fromstring(raw, parser=html.HTMLParser(no_network=True, recover=False))
+    root = html.fromstring(raw, parser=html.HTMLParser(no_network=True, recover=True))
     page = norm(" ".join(root.itertext()))
     require("Factors Affecting Reserve Balances" in page and "H.4.1" in page,
             "FED_RELEASE_IDENTITY")
